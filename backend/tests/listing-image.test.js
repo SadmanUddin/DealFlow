@@ -205,7 +205,7 @@ describe('listing image lifecycle with mocked database and storage', () => {
   });
 
   it('sets cross-origin response policy only after image authorization and keeps published caching', async () => {
-    const stream = { on: vi.fn(), pipe: vi.fn() };
+    const stream = { once: vi.fn(), pipe: vi.fn() };
     db.selectResults.push([
       {
         imageKey: 'listing-images/4/private-key',
@@ -218,6 +218,7 @@ describe('listing image lifecycle with mocked database and storage', () => {
       await import('../src/controllers/listing.controller.js');
     const response = {
       set: vi.fn(),
+      once: vi.fn(),
       removeHeader: vi.fn(),
       destroy: vi.fn(),
       headersSent: false,

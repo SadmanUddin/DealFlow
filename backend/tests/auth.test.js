@@ -505,11 +505,21 @@ describe('password recovery', () => {
     vi.stubEnv('CORS_ORIGINS', 'https://dealflow.example.test');
     vi.stubEnv('FRONTEND_URL', 'https://dealflow.example.test');
     vi.stubEnv('DATABASE_URL', 'postgresql://test:test@127.0.0.1:1/test');
-    process.env.NODE_ENV = 'production';
+    vi.stubEnv('DOCUMENT_STORAGE_DRIVER', 'r2');
+    for (const key of [
+      'R2_ACCOUNT_ID',
+      'R2_ACCESS_KEY_ID',
+      'R2_SECRET_ACCESS_KEY',
+      'R2_BUCKET_NAME',
+    ]) {
+      vi.stubEnv(key, 'synthetic-test-value');
+    }
+    vi.stubEnv('EMAIL_PROVIDER', 'resend');
+    vi.stubEnv('RESEND_API_KEY', 'synthetic-test-value');
+    vi.stubEnv('NODE_ENV', 'production');
     const productionResponse = await request(app)
       .post('/api/auth/forgot-password')
       .send({ email: 'buyer@example.test' });
-    process.env.NODE_ENV = 'test';
     vi.unstubAllEnvs();
     const oldPassword = await request(app)
       .post('/api/auth/sign-in')

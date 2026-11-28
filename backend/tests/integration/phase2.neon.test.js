@@ -192,7 +192,9 @@ integrationDescribe('Phase 2 real Neon integration', () => {
     `;
     if (
       JSON.stringify(
-        migrations.map(({ id, created_at }) => [id, created_at])
+        migrations
+          .slice(0, expectedMigrations.length)
+          .map(({ id, created_at }) => [id, created_at])
       ) !== JSON.stringify(expectedMigrations)
     ) {
       throw new Error(

@@ -13,6 +13,7 @@ import {
   updateAcquisitionClosing,
   withdrawOffer,
 } from '#services/deal.service.js';
+import { streamResponse } from '#utils/stream-response.js';
 import {
   closingActionSchema,
   createDealSchema,
@@ -127,8 +128,7 @@ export const downloadDocument = async (req, res, next) => {
     'X-Content-Type-Options': 'nosniff',
     'Cache-Control': 'private, no-store',
   });
-  stream.on('error', next);
-  stream.pipe(res);
+  streamResponse(stream, res, next);
 };
 
 export const closing = async (req, res) => {

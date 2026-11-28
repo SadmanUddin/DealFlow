@@ -11,6 +11,7 @@ import {
   updateListing as updateListingService,
 } from '#services/listing.service.js';
 import { AppError } from '#utils/app-error.js';
+import { streamResponse } from '#utils/stream-response.js';
 import {
   getListingImage,
   removeListingImage,
@@ -60,13 +61,12 @@ export const getListingImageController = async (req, res) => {
   const stream = await loadStream();
   res.set(headers);
   if (etag) res.set('ETag', etag);
-  stream.on('error', () => {
+  streamResponse(stream, res, () => {
     if (!res.headersSent) {
       res.removeHeader('ETag');
       res.set('Cache-Control', 'private, no-store').status(502).end();
     } else res.destroy();
   });
-  stream.pipe(res);
 };
 
 export const createListing = async (req, res) => {

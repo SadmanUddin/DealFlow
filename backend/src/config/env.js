@@ -124,6 +124,25 @@ const environmentSchema = z
       });
     }
     if (environment.NODE_ENV === 'production') {
+      for (const [key, configured] of [
+        [
+          'DOCUMENT_STORAGE_DRIVER',
+          environment.DOCUMENT_STORAGE_DRIVER === 'r2',
+        ],
+        [
+          'RESEND_API_KEY',
+          environment.EMAIL_PROVIDER === 'resend' &&
+            Boolean(environment.RESEND_API_KEY?.trim()),
+        ],
+      ]) {
+        if (!configured) {
+          context.addIssue({
+            code: 'custom',
+            path: [key],
+            message: `${key} must be configured for production`,
+          });
+        }
+      }
       for (const [key, urls] of [
         ['CORS_ORIGINS', environment.CORS_ORIGINS.split(',')],
         [

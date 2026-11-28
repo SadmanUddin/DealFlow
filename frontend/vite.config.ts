@@ -14,10 +14,7 @@ export default defineConfig(({ command, mode }) => ({
       transformIndexHtml() {
         if (command !== "build") return;
         const endpoint = loadEnv(mode, process.cwd()).VITE_API_BASE_URL?.trim();
-        const url = new URL(
-          endpoint || "http://localhost:3000/api",
-          "https://frontend.invalid",
-        );
+        const url = new URL(endpoint || "/api", "https://frontend.invalid");
         if (
           !["https:", "http:"].includes(url.protocol) ||
           url.username ||

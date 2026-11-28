@@ -14,6 +14,7 @@
     "#validations/*": "./src/validations/*"
   },
   "scripts": {
+    "start": "node src/index.js",
     "dev": "node --watch src/index.js",
     "worker": "node src/worker.js",
     "admin:bootstrap": "node scripts/bootstrap-admin.js",

@@ -3,7 +3,15 @@ import { getEnvironment } from '#config/env.js';
 import logger from '#config/logger.js';
 
 const { PORT } = getEnvironment();
-const server = app.listen(PORT, () => {
+const server = app.listen(PORT, error => {
+  if (error) {
+    logger.error('DealFlow API failed to listen', {
+      port: PORT,
+      code: error.code,
+    });
+    process.exitCode = 1;
+    return;
+  }
   logger.info('DealFlow API listening', { port: PORT });
 });
 server.headersTimeout = 30_000;

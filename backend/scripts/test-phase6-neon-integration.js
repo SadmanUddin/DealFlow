@@ -29,7 +29,13 @@ const vitestCli = fileURLToPath(
 );
 const result = spawnSync(
   process.execPath,
-  [vitestCli, 'run', 'tests/integration/phase6.neon.test.js'],
+  [
+    vitestCli,
+    'run',
+    '--config',
+    'vitest.integration.config.js',
+    'tests/integration/phase6.neon.test.js',
+  ],
   {
     stdio: 'inherit',
     env: {

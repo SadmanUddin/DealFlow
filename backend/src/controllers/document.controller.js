@@ -9,6 +9,7 @@ import {
   documentParamsSchema,
   sanitizeFilename,
 } from '#validations/document.validation.js';
+import { streamResponse } from '#utils/stream-response.js';
 
 export const uploadDocument = async (req, res) => {
   const { conversationId } = documentParamsSchema.parse(req.params);
@@ -41,8 +42,7 @@ export const downloadDocument = async (req, res, next) => {
     'X-Content-Type-Options': 'nosniff',
     'Cache-Control': 'private, no-store',
   });
-  stream.on('error', next);
-  stream.pipe(res);
+  streamResponse(stream, res, next);
 };
 export const deleteDocument = async (req, res) => {
   const { conversationId, documentId } = documentParamsSchema.parse(req.params);

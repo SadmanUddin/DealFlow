@@ -70,6 +70,10 @@ jobs:
         working-directory: frontend
         run: npm run typecheck
 
+      - name: Test frontend
+        working-directory: frontend
+        run: npm test
+
       - name: Build frontend for production
         working-directory: frontend
         run: npm run build

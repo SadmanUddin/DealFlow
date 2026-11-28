@@ -27,7 +27,7 @@ describe('deal document download controller', () => {
   });
 
   it('accepts both route IDs and delegates participant authorization to the service', async () => {
-    const stream = { on: vi.fn(), pipe: vi.fn() };
+    const stream = { once: vi.fn(), pipe: vi.fn(), destroy: vi.fn() };
     getDealDocumentDownload.mockResolvedValue({
       row: {
         original_filename: 'purchase terms.pdf',
@@ -37,7 +37,7 @@ describe('deal document download controller', () => {
       stream,
     });
     const { downloadDocument } = await import('../src/controllers/deal.controller.js');
-    const response = { set: vi.fn() };
+    const response = { set: vi.fn(), once: vi.fn(), writableFinished: false };
 
     await downloadDocument(
       { params: { id: '31', documentId: '90' }, user: { id: 7 } },
@@ -53,6 +53,10 @@ describe('deal document download controller', () => {
       })
     );
     expect(stream.pipe).toHaveBeenCalledWith(response);
+    const [[event, onClose]] = response.once.mock.calls;
+    expect(event).toBe('close');
+    onClose();
+    expect(stream.destroy).toHaveBeenCalledOnce();
   });
 });
 
