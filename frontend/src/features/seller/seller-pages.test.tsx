@@ -17,7 +17,9 @@ import * as sellerApi from "./api";
 import * as dealApi from "@/features/deals/api";
 
 vi.mock("./analytics-api", () => ({
-  fetchSellerAnalytics: vi.fn().mockResolvedValue({ pendingOffers: 1, totals: { views: 4 } }),
+  fetchSellerAnalytics: vi
+    .fn()
+    .mockResolvedValue({ pendingOffers: 1, totals: { views: 4 } }),
 }));
 
 vi.mock("./api", async (original) => ({

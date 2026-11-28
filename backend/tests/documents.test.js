@@ -177,6 +177,8 @@ describe('conversation documents', () => {
     expect(mock.databaseState.conversation_documents[0].sha256).toBe(
       '1c58373cdcad66e120b919ef9eee1052f89ab40db80a1d988407f22d9edfe0a9'
     );
+    expect(created.body.document.status).toBe('pending');
+    mock.databaseState.conversation_documents[0].status = 'available';
     const docId = created.body.document.id;
     expect(
       (
@@ -251,7 +253,12 @@ describe('conversation documents', () => {
     };
     const response = await upload(buyer);
     expect(response.status).toBe(500);
-    expect(stored.size).toBe(0);
+    expect(stored.size).toBe(1);
+    expect(mock.databaseState.outbox_events).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ type: 'document.orphan' }),
+      ])
+    );
   });
 
   it('handles storage upload and download failures safely and rejects a missing file field', async () => {
@@ -259,6 +266,7 @@ describe('conversation documents', () => {
     expect((await upload(buyer)).status).toBe(500);
     failStorageUpload = false;
     const created = await upload(buyer);
+    mock.databaseState.conversation_documents[0].status = 'available';
     failStorageDownload = true;
     expect(
       (
@@ -306,7 +314,7 @@ describe('conversation documents', () => {
       ),
       buyer
     );
-    expect(deletion.status).toBe(503);
+    expect(deletion.status).toBe(204);
     expect(mock.databaseState.conversation_documents[0]).toMatchObject({
       status: 'deletion_pending',
     });
@@ -329,13 +337,15 @@ describe('conversation documents', () => {
           .set('Cookie', buyer.cookie)
       ).status
     ).toBe(404);
-    failStorageRemoval = false;
-    const { retryPendingDocumentCleanup } =
-      await import('../src/services/document.service.js');
-    expect(await retryPendingDocumentCleanup()).toEqual([
-      { documentId: created.body.document.id, removed: true },
-    ]);
-    expect(mock.databaseState.conversation_documents[0].status).toBe('deleted');
+    expect(stored.size).toBe(1);
+    const repeated = await signed(
+      request(app).delete(
+        `/api/conversations/${conversationId}/documents/${created.body.document.id}`
+      ),
+      buyer
+    );
+    expect(repeated.status).toBe(204);
+    expect(stored.size).toBe(1);
   });
 
   it('rejects uploads larger than the configured 10 MB cap', async () => {
@@ -357,6 +367,7 @@ describe('conversation documents', () => {
         `file-${index}.pdf`
       );
       expect(response.status).toBe(201);
+      mock.databaseState.conversation_documents[index].status = 'available';
     }
     mock.databaseState.conversation_documents.push(
       {
@@ -397,28 +408,23 @@ describe('conversation documents', () => {
 });
 
 it('keeps newly quarantined uploads inaccessible to both participants', async () => {
-  vi.stubEnv('DOCUMENT_QUARANTINE_REQUIRED', 'true');
-  try {
-    const response = await upload(seller);
-    expect(response.status).toBe(201);
-    const document = response.body.document;
-    expect(document.status).toBe('pending');
-    expect(document).not.toHaveProperty('storage_key');
-    for (const party of [buyer, seller]) {
-      const list = await signed(
-        request(app).get(`/api/conversations/${conversationId}/documents`),
-        party
-      );
-      expect(list.body.documents).toEqual([]);
-      const download = await signed(
-        request(app).get(
-          `/api/conversations/${conversationId}/documents/${document.id}/download`
-        ),
-        party
-      );
-      expect(download.status).toBe(404);
-    }
-  } finally {
-    vi.unstubAllEnvs();
+  const response = await upload(seller);
+  expect(response.status).toBe(201);
+  const document = response.body.document;
+  expect(document.status).toBe('pending');
+  expect(document).not.toHaveProperty('storage_key');
+  for (const party of [buyer, seller]) {
+    const list = await signed(
+      request(app).get(`/api/conversations/${conversationId}/documents`),
+      party
+    );
+    expect(list.body.documents).toEqual(party === seller ? [document] : []);
+    const download = await signed(
+      request(app).get(
+        `/api/conversations/${conversationId}/documents/${document.id}/download`
+      ),
+      party
+    );
+    expect(download.status).toBe(404);
   }
 });

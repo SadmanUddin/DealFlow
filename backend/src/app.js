@@ -62,11 +62,11 @@ app.use(
     const route =
       typeof template === 'string'
         ? (
-          req.baseUrl.replace(
-            /^(\/api\/conversations)\/[^/]+(\/documents)$/i,
-            '$1/:conversationId$2'
-          ) + template
-        ).replace(/\/$/, '') || '/'
+            req.baseUrl.replace(
+              /^(\/api\/conversations)\/[^/]+(\/documents)$/i,
+              '$1/:conversationId$2'
+            ) + template
+          ).replace(/\/$/, '') || '/'
         : 'unmatched';
     logger[durationMs >= 1000 ? 'warn' : 'info']('HTTP request completed', {
       requestId: req.requestId,

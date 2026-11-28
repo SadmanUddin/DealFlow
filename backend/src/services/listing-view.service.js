@@ -21,7 +21,10 @@ export async function recordListingView(
     .update(`listing-view:v1:${listingId}:${date}:${viewer.id}`)
     .digest('hex');
 
-  const publicStatuses = sql.join(publicListingStatuses.map(status => sql`${status}`), sql`, `);
+  const publicStatuses = sql.join(
+    publicListingStatuses.map(status => sql`${status}`),
+    sql`, `
+  );
   await db.execute(sql`
     INSERT INTO listing_view_events (listing_id, viewed_on, viewer_key)
     SELECT id, ${date}::date, ${key}

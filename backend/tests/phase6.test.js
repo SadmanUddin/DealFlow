@@ -595,8 +595,8 @@ describe('Phase 6 favorites and notifications', () => {
       new URL('../src/services/outbox.service.js', import.meta.url),
       'utf8'
     );
-    expect(workerSource).toContain('WHERE status <> \'quarantined\'');
-    expect(workerSource).toContain('eq(outboxEvents.status, \'processing\')');
+    expect(workerSource).toContain("WHERE status <> 'quarantined'");
+    expect(workerSource).toContain("eq(outboxEvents.status, 'processing')");
 
     const row = {
       id: 93,
@@ -645,28 +645,31 @@ describe('Phase 6 favorites and notifications', () => {
     );
     expect(migration).toContain('DROP CONSTRAINT outbox_events_status_valid');
     expect(migration).toContain(
-      'CHECK (status IN (\'pending\', \'processing\', \'processed\', \'dead\', \'quarantined\'))'
+      "CHECK (status IN ('pending', 'processing', 'processed', 'dead', 'quarantined'))"
     );
-    expect(migration).toContain('event.type = \'listing.approved\'');
+    expect(migration).toContain("event.type = 'listing.approved'");
     expect(migration).toContain('event.attempts = 0');
     expect(migration).toContain('AND NOT EXISTS (');
-    expect(migration).toContain('event.type = \'listing.price_changed\' THEN');
-    expect(migration).toContain('event.type = \'listing.details_changed\' THEN');
-    expect(migration).toContain('event.type = \'listing.rejected\' THEN');
-    expect(migration).toContain('event.type = \'listing.archived\' THEN');
+    expect(migration).toContain("event.type = 'listing.price_changed' THEN");
+    expect(migration).toContain("event.type = 'listing.details_changed' THEN");
+    expect(migration).toContain("event.type = 'listing.rejected' THEN");
+    expect(migration).toContain("event.type = 'listing.archived' THEN");
     expect(migration).toContain('event.attempts > 0');
-    expect(migration).toContain('event_key ~ \'^listing:[0-9]+:');
+    expect(migration).toContain("event_key ~ '^listing:[0-9]+:");
     expect(migration).not.toMatch(/\bDELETE\s+FROM\s+outbox_events/i);
     expect(migration).not.toMatch(/\bINSERT\s+INTO\s+outbox_events/i);
     expect(migration).not.toContain('UPDATE outbox_events SET event_key');
   });
 
   it('uses Resend idempotency headers and classifies transient provider responses for retry', async () => {
-    const fetch = vi.fn().mockResolvedValueOnce({
-      ok: false,
-      status: 409,
-      json: async () => ({ error: { name: 'concurrent_idempotent_requests' } }),
-    });
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new globalThis.Response(
+          JSON.stringify({ error: { name: 'concurrent_idempotent_requests' } }),
+          { status: 409 }
+        )
+      );
     vi.stubGlobal('fetch', fetch);
     const message = {
       to: 'buyer@example.test',
@@ -685,22 +688,19 @@ describe('Phase 6 favorites and notifications', () => {
       message.idempotencyKey
     );
 
-    fetch.mockResolvedValueOnce({
-      ok: false,
-      status: 408,
-      json: async () => ({}),
-    });
+    fetch.mockResolvedValueOnce(new globalThis.Response('{}', { status: 408 }));
     await expect(
       sendResendEmail(message, {
         RESEND_API_KEY: 'test-key',
         EMAIL_FROM: 'notifications@example.test',
       })
     ).rejects.toMatchObject({ permanent: false });
-    fetch.mockResolvedValueOnce({
-      ok: false,
-      status: 409,
-      json: async () => ({ name: 'invalid_idempotent_request' }),
-    });
+    fetch.mockResolvedValueOnce(
+      new globalThis.Response(
+        JSON.stringify({ name: 'invalid_idempotent_request' }),
+        { status: 409 }
+      )
+    );
     await expect(
       sendResendEmail(message, {
         RESEND_API_KEY: 'test-key',

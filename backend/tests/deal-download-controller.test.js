@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { getDealDocumentDownload, respondToOffer, withdrawOffer } = vi.hoisted(() => ({
-  getDealDocumentDownload: vi.fn(),
-  respondToOffer: vi.fn(),
-  withdrawOffer: vi.fn(),
-}));
+const { getDealDocumentDownload, respondToOffer, withdrawOffer } = vi.hoisted(
+  () => ({
+    getDealDocumentDownload: vi.fn(),
+    respondToOffer: vi.fn(),
+    withdrawOffer: vi.fn(),
+  })
+);
 
 vi.mock('../src/services/deal.service.js', () => ({
   createDeal: vi.fn(),
@@ -36,7 +38,8 @@ describe('deal document download controller', () => {
       },
       stream,
     });
-    const { downloadDocument } = await import('../src/controllers/deal.controller.js');
+    const { downloadDocument } =
+      await import('../src/controllers/deal.controller.js');
     const response = { set: vi.fn(), once: vi.fn(), writableFinished: false };
 
     await downloadDocument(
@@ -71,7 +74,11 @@ describe('deal offer response controllers', () => {
     respondToOffer.mockResolvedValue({ id: 90, status: 'accepted' });
 
     await respond(
-      { params: { id: '31', offerId: '90' }, body: { action: 'accept' }, user: { id: 7 } },
+      {
+        params: { id: '31', offerId: '90' },
+        body: { action: 'accept' },
+        user: { id: 7 },
+      },
       response
     );
 

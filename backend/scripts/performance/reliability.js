@@ -232,7 +232,7 @@ export async function verifyReliability(pool, app) {
     act(second, seller, 'confirm', 1, { publicPriceConsent: true }),
   ]);
   const { rows: completed } = await pool.query(
-    'SELECT id FROM deals WHERE listing_id = $1 AND status = \'completed\'',
+    "SELECT id FROM deals WHERE listing_id = $1 AND status = 'completed'",
     [listingId]
   );
   assert.equal(completed.length, 1);
@@ -313,7 +313,7 @@ export async function verifyReliability(pool, app) {
   const {
     rows: [{ payload }],
   } = await pool.query(
-    'SELECT payload FROM outbox_events WHERE type = \'saved_search.publication\' AND payload->>\'listingId\' = $1',
+    "SELECT payload FROM outbox_events WHERE type = 'saved_search.publication' AND payload->>'listingId' = $1",
     [String(publicId)]
   );
   await Promise.all([
@@ -366,7 +366,7 @@ export async function verifyReliability(pool, app) {
     assert.equal(signal, 'SIGKILL');
   }
   await pool.query(
-    'UPDATE outbox_events SET locked_at = now() - interval \'61 seconds\' WHERE id = $1',
+    "UPDATE outbox_events SET locked_at = now() - interval '61 seconds' WHERE id = $1",
     [eventId]
   );
   const [replacement] = await claimOutboxBatch(1, { eventId });
@@ -426,7 +426,7 @@ export async function verifyReliability(pool, app) {
   const {
     rows: [backlog],
   } = await pool.query(
-    'SELECT count(*)::int AS total FROM outbox_events WHERE event_key LIKE $1 AND status = \'processed\'',
+    "SELECT count(*)::int AS total FROM outbox_events WHERE event_key LIKE $1 AND status = 'processed'",
     ['backlog:' + uniqueKey + ':%']
   );
   assert.equal(backlog.total, 200);

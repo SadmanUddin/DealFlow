@@ -120,6 +120,7 @@ export const conversationDocuments = pgTable(
       .defaultNow()
       .notNull(),
     deleted_at: timestamp('deleted_at', { withTimezone: true }),
+    scanned_at: timestamp('scanned_at', { withTimezone: true }),
   },
   table => [
     index('conversation_documents_conversation_created_idx').on(
@@ -141,7 +142,11 @@ export const conversationDocuments = pgTable(
     ),
     check(
       'conversation_documents_status_valid',
-      sql`${table.status} IN ('pending', 'available', 'rejected', 'deletion_pending', 'deleted')`
+      sql`${table.status} IN ('pending', 'available', 'rejected', 'scan_failed', 'deletion_pending', 'deletion_failed', 'deleted')`
+    ),
+    check(
+      'conversation_documents_available_scanned',
+      sql`${table.status} <> 'available' OR ${table.scanned_at} IS NOT NULL`
     ),
   ]
 );

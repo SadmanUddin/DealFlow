@@ -80,18 +80,18 @@ const safeAuditReason = reason =>
   reason == null
     ? null
     : String(reason)
-      .replace(/Bearer\s+[^\s]+/gi, 'Bearer [redacted]')
-      .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[redacted email]')
-      .replace(
-        /(password|passphrase|token|secret|api[_-]?key|authorization|cookie)\s*[:=]\s*[^\s,;]+/gi,
-        '$1=[redacted]'
-      )
-      .replace(/\b[A-Za-z0-9_-]{32,}\b/g, '[redacted value]')
-      .replace(
-        /\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g,
-        '[redacted token]'
-      )
-      .slice(0, 2000);
+        .replace(/Bearer\s+[^\s]+/gi, 'Bearer [redacted]')
+        .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[redacted email]')
+        .replace(
+          /(password|passphrase|token|secret|api[_-]?key|authorization|cookie)\s*[:=]\s*[^\s,;]+/gi,
+          '$1=[redacted]'
+        )
+        .replace(/\b[A-Za-z0-9_-]{32,}\b/g, '[redacted value]')
+        .replace(
+          /\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g,
+          '[redacted token]'
+        )
+        .slice(0, 2000);
 const statementPayload = values => JSON.stringify(values);
 const extractRows = result =>
   Array.isArray(result) ? result : (result?.rows ?? []);

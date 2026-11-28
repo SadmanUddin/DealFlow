@@ -291,7 +291,7 @@ const matches = (expression, rowSet) => {
   if (expression.__sql) {
     const column = expression.values?.find(value => value?.table);
     const value = column ? valueFor(rowSet, column) : undefined;
-    if (expression.__sql.includes('now() - interval \'60 seconds\'')) {
+    if (expression.__sql.includes("now() - interval '60 seconds'")) {
       return value instanceof Date && value.getTime() > Date.now() - 60000;
     }
     return false;
@@ -683,7 +683,7 @@ class Query {
       const values = Object.fromEntries(
         Object.entries(this.valuesToSet).map(([field, value]) => {
           if (value?.__sql === 'now()') return [field, new Date()];
-          if (value?.__sql?.includes('now() + ? * interval \'1 millisecond\'')) {
+          if (value?.__sql?.includes("now() + ? * interval '1 millisecond'")) {
             return [field, new Date(Date.now() + Number(value.values[0]))];
           }
           return [field, value];
@@ -1067,15 +1067,15 @@ export const db = {
         key,
         Array.isArray(value)
           ? value.map(row =>
-            Object.fromEntries(
-              Object.entries(row).map(([field, fieldValue]) => [
-                field,
-                fieldValue instanceof Date
-                  ? new Date(fieldValue)
-                  : fieldValue,
-              ])
+              Object.fromEntries(
+                Object.entries(row).map(([field, fieldValue]) => [
+                  field,
+                  fieldValue instanceof Date
+                    ? new Date(fieldValue)
+                    : fieldValue,
+                ])
+              )
             )
-          )
           : value,
       ])
     );

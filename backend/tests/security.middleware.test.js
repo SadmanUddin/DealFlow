@@ -89,9 +89,13 @@ describe('Arcjet endpoint policy selection', () => {
   });
 
   it('uses dedicated rate limits for tracking and seller analytics', () => {
-    const tracking = getRateLimitPolicy(createRequest({
-      method: 'POST', path: '/api/listings/%34%32/views/', role: 'buyer',
-    }));
+    const tracking = getRateLimitPolicy(
+      createRequest({
+        method: 'POST',
+        path: '/api/listings/%34%32/views/',
+        role: 'buyer',
+      })
+    );
     expect(tracking).toMatchObject({
       name: 'listing-view',
       limits: [
@@ -99,9 +103,14 @@ describe('Arcjet endpoint policy selection', () => {
         { max: 100, interval: '1m', characteristics: ['ip.src'] },
       ],
     });
-    expect(getRateLimitPolicy(createRequest({
-      path: '/api/seller/analytics/comparison', role: 'seller',
-    }))).toMatchObject({
+    expect(
+      getRateLimitPolicy(
+        createRequest({
+          path: '/api/seller/analytics/comparison',
+          role: 'seller',
+        })
+      )
+    ).toMatchObject({
       name: 'seller-analytics',
       limits: [{ max: 60 }, { max: 300 }],
     });
@@ -212,7 +221,9 @@ describe('Arcjet endpoint policy selection', () => {
 
   it('charges encoded diligence route IDs against the same write budget', () => {
     const policy = path =>
-      getRateLimitPolicy(createRequest({ method: 'PATCH', path, role: 'buyer' }));
+      getRateLimitPolicy(
+        createRequest({ method: 'PATCH', path, role: 'buyer' })
+      );
     const canonical = policy('/api/deals/1/diligence/checklist/2');
     expect(canonical.name).toBe('deal-diligence-write');
     expect(policy('/api/deals/%31/diligence/checklist/%32')).toEqual(canonical);
@@ -539,4 +550,38 @@ it('uses a dedicated account and network limit for administrator MFA changes', (
     expect.objectContaining({ max: 10, characteristics: ['userId'] }),
     expect.objectContaining({ max: 60, characteristics: ['ip.src'] }),
   ]);
+});
+
+it('fails closed for authentication and administrative routes during a production outage', async () => {
+  vi.resetModules();
+  vi.doMock('#config/env.js', () => ({
+    getEnvironment: () => ({
+      NODE_ENV: 'production',
+      JWT_SECRET: 'synthetic-test-only-secret-at-least-32-characters',
+    }),
+  }));
+  try {
+    const { default: live } =
+      await import('#middleware/security.middleware.js');
+    for (const options of [
+      { method: 'POST', path: '/api/auth/sign-in' },
+      { method: 'POST', path: '/api/auth/forgot-password' },
+      { method: 'GET', path: '/api/admin/dashboard', role: 'admin' },
+    ]) {
+      arcjetMocks.protect.mockRejectedValueOnce(
+        new Error('fixture cloud outage')
+      );
+      const next = vi.fn();
+      await live(createRequest(options), { setHeader: vi.fn() }, next);
+      expect(next).toHaveBeenCalledWith(
+        expect.objectContaining({
+          status: 503,
+          code: 'SECURITY_CHECK_UNAVAILABLE',
+        })
+      );
+    }
+  } finally {
+    vi.doUnmock('#config/env.js');
+    vi.resetModules();
+  }
 });

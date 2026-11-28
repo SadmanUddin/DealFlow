@@ -126,10 +126,7 @@ export function getRateLimitPolicy(request) {
   };
   if (req.method === 'OPTIONS') return { name: 'cors-preflight', limits: [] };
 
-  if (
-    req.method === 'POST' &&
-    /^\/api\/listings\/[^/]+\/views$/.test(req.path)
-  )
+  if (req.method === 'POST' && /^\/api\/listings\/[^/]+\/views$/.test(req.path))
     return {
       name: 'listing-view',
       limits: req.user
@@ -202,13 +199,13 @@ export function getRateLimitPolicy(request) {
   if (isPublicListingRead(req)) {
     return req.user
       ? {
-        name: 'public-listings-authenticated-read',
-        limits: authenticatedLimits('public-listings', 240, 1200),
-      }
+          name: 'public-listings-authenticated-read',
+          limits: authenticatedLimits('public-listings', 240, 1200),
+        }
       : {
-        name: 'public-listings-guest-read',
-        limits: [ipLimit('public-listings-ip', '1m', 240)],
-      };
+          name: 'public-listings-guest-read',
+          limits: [ipLimit('public-listings-ip', '1m', 240)],
+        };
   }
 
   if (req.path === '/api' && ['GET', 'HEAD'].includes(req.method)) {
@@ -221,35 +218,39 @@ export function getRateLimitPolicy(request) {
   if (isDocumentUpload(req)) {
     return req.user
       ? {
-        name: 'private-document-upload',
-        limits: [
-          userLimit('document-upload-user', '1h', 12),
-          ipLimit('document-upload-shared-ip', '1h', 80),
-        ],
-      }
+          name: 'private-document-upload',
+          limits: [
+            userLimit('document-upload-user', '1h', 12),
+            ipLimit('document-upload-shared-ip', '1h', 80),
+          ],
+        }
       : {
-        name: 'private-document-upload-guest',
-        limits: [ipLimit('document-upload-guest-ip', '1h', 10)],
-      };
+          name: 'private-document-upload-guest',
+          limits: [ipLimit('document-upload-guest-ip', '1h', 10)],
+        };
   }
 
   if (isDocumentDownload(req)) {
     return req.user
       ? {
-        name: 'private-document-download',
-        limits: [
-          userLimit('document-download-user', '1m', 30),
-          ipLimit('document-download-shared-ip', '1m', 180),
-        ],
-      }
+          name: 'private-document-download',
+          limits: [
+            userLimit('document-download-user', '1m', 30),
+            ipLimit('document-download-shared-ip', '1m', 180),
+          ],
+        }
       : {
-        name: 'private-document-download-guest',
-        limits: [ipLimit('document-download-guest-ip', '1m', 30)],
-      };
+          name: 'private-document-download-guest',
+          limits: [ipLimit('document-download-guest-ip', '1m', 30)],
+        };
   }
 
-  if (['POST', 'PATCH', 'DELETE'].includes(req.method) &&
-    /^\/api\/saved-searches(?:\/[1-9]\d*)?$/.test(req.path.replace(/%3([0-9])/g, '$1'))) {
+  if (
+    ['POST', 'PATCH', 'DELETE'].includes(req.method) &&
+    /^\/api\/saved-searches(?:\/[1-9]\d*)?$/.test(
+      req.path.replace(/%3([0-9])/g, '$1')
+    )
+  ) {
     return {
       name: 'saved-search-write',
       limits: req.user
@@ -261,13 +262,13 @@ export function getRateLimitPolicy(request) {
   if (isListingWrite(req)) {
     return req.user
       ? {
-        name: 'seller-listing-write',
-        limits: intervalLimits('seller-listing-write', '1h', 20, 120),
-      }
+          name: 'seller-listing-write',
+          limits: intervalLimits('seller-listing-write', '1h', 20, 120),
+        }
       : {
-        name: 'guest-listing-write',
-        limits: [ipLimit('guest-listing-write-ip', '1h', 10)],
-      };
+          name: 'guest-listing-write',
+          limits: [ipLimit('guest-listing-write-ip', '1h', 10)],
+        };
   }
 
   if (
@@ -287,64 +288,64 @@ export function getRateLimitPolicy(request) {
   if (isDealNegotiationWrite(req)) {
     return req.user
       ? {
-        name: 'deal-negotiation-write',
-        limits: intervalLimits('deal-negotiation-write', '1m', 20, 120),
-      }
+          name: 'deal-negotiation-write',
+          limits: intervalLimits('deal-negotiation-write', '1m', 20, 120),
+        }
       : {
-        name: 'guest-deal-write',
-        limits: [ipLimit('guest-deal-write-ip', '1m', 10)],
-      };
+          name: 'guest-deal-write',
+          limits: [ipLimit('guest-deal-write-ip', '1m', 10)],
+        };
   }
 
   if (isConversationWrite(req)) {
     return req.user
       ? {
-        name: 'conversation-write',
-        limits: intervalLimits('conversation-write', '1m', 60, 360),
-      }
+          name: 'conversation-write',
+          limits: intervalLimits('conversation-write', '1m', 60, 360),
+        }
       : {
-        name: 'guest-conversation-write',
-        limits: [ipLimit('guest-conversation-write-ip', '1m', 20)],
-      };
+          name: 'guest-conversation-write',
+          limits: [ipLimit('guest-conversation-write-ip', '1m', 20)],
+        };
   }
 
   if (req.method === 'POST' && req.path === '/api/reports') {
     return req.user
       ? {
-        name: 'report-submission',
-        limits: intervalLimits('report-submission', '1h', 10, 60),
-      }
+          name: 'report-submission',
+          limits: intervalLimits('report-submission', '1h', 10, 60),
+        }
       : {
-        name: 'guest-report-submission',
-        limits: [ipLimit('guest-report-submission-ip', '1h', 10)],
-      };
+          name: 'guest-report-submission',
+          limits: [ipLimit('guest-report-submission-ip', '1h', 10)],
+        };
   }
 
   if (req.method === 'GET' || req.method === 'HEAD') {
     return req.user
       ? {
-        name: 'authenticated-api-read',
-        limits: authenticatedLimits('authenticated-read', 240, 1200),
-      }
+          name: 'authenticated-api-read',
+          limits: authenticatedLimits('authenticated-read', 240, 1200),
+        }
       : {
-        name: 'guest-api-read',
-        limits: [ipLimit('guest-api-read-ip', '1m', 180)],
-      };
+          name: 'guest-api-read',
+          limits: [ipLimit('guest-api-read-ip', '1m', 180)],
+        };
   }
 
   return req.user
     ? {
-      name: req.user.role === 'admin' ? 'admin-api-write' : 'api-write',
-      limits: writeLimits(
-        req.user.role === 'admin' ? 'admin-write' : 'api-write',
-        req.user.role === 'admin' ? 60 : 40,
-        req.user.role === 'admin' ? 360 : 300
-      ),
-    }
+        name: req.user.role === 'admin' ? 'admin-api-write' : 'api-write',
+        limits: writeLimits(
+          req.user.role === 'admin' ? 'admin-write' : 'api-write',
+          req.user.role === 'admin' ? 60 : 40,
+          req.user.role === 'admin' ? 360 : 300
+        ),
+      }
     : {
-      name: 'guest-api-write',
-      limits: [ipLimit('guest-api-write-ip', '1m', 30)],
-    };
+        name: 'guest-api-write',
+        limits: [ipLimit('guest-api-write-ip', '1m', 30)],
+      };
 }
 
 const retrySeconds = reason => {
@@ -363,8 +364,10 @@ const securityMiddleware = async (req, res, next) => {
     mode === 'LIVE' &&
     (policy.name === 'listing-view' ||
       policy.name === 'administrator-mfa' ||
-      (policy.name === 'authentication-sign-in' &&
-        typeof req.body?.mfaCode === 'string'));
+      policy.name.startsWith('authentication-') ||
+      path === '/api/admin' ||
+      path.startsWith('/api/admin/') ||
+      path.startsWith('/api/auth/admin-mfa/'));
   const unavailable = () =>
     new AppError(
       503,

@@ -60,7 +60,7 @@ const listing = async (title, status = 'draft', location = 'Belgium') =>
   )[0].id;
 const publish = id =>
   engine.query(
-    'UPDATE business_listings SET status = \'published\', published_at = clock_timestamp() WHERE id = $1',
+    "UPDATE business_listings SET status = 'published', published_at = clock_timestamp() WHERE id = $1",
     [id]
   );
 const match = async id =>
@@ -208,7 +208,7 @@ it('matches current publications only using marketplace semantics and dedupes pa
   );
   expect(matches).toHaveLength(4);
   const notices = await select(
-    'SELECT user_id,payload FROM notifications WHERE type=\'saved_search.match\' AND payload->>\'listingId\'=$1 ORDER BY user_id',
+    "SELECT user_id,payload FROM notifications WHERE type='saved_search.match' AND payload->>'listingId'=$1 ORDER BY user_id",
     [String(draft)]
   );
   expect(notices.map(row => row.user_id)).toEqual([1, 2, 6]);
@@ -228,7 +228,7 @@ it('matches current publications only using marketplace semantics and dedupes pa
   );
   expect(mail.mock.calls[0][0].html).not.toContain('<Search>');
   await engine.query(
-    'UPDATE business_listings SET status=\'suspended\' WHERE id=$1',
+    "UPDATE business_listings SET status='suspended' WHERE id=$1",
     [draft]
   );
   mail.mockClear();
@@ -238,7 +238,7 @@ it('matches current publications only using marketplace semantics and dedupes pa
   await match(draft);
   expect(
     await select(
-      'SELECT id FROM notifications WHERE type=\'saved_search.match\' AND payload->>\'listingId\'=$1',
+      "SELECT id FROM notifications WHERE type='saved_search.match' AND payload->>'listingId'=$1",
       [String(draft)]
     )
   ).toHaveLength(3);
@@ -246,7 +246,7 @@ it('matches current publications only using marketplace semantics and dedupes pa
   const unavailable = await listing('Will be withdrawn');
   await publish(unavailable);
   await engine.query(
-    'UPDATE business_listings SET status=\'suspended\' WHERE id=$1',
+    "UPDATE business_listings SET status='suspended' WHERE id=$1",
     [unavailable]
   );
   await match(unavailable);
@@ -273,7 +273,7 @@ it('does not backfill delayed publication jobs and cascades matches on deletion'
     )
   ).toEqual([]);
   await engine.query(
-    'UPDATE business_listings SET title=\'Operations business updated\' WHERE id=$1',
+    "UPDATE business_listings SET title='Operations business updated' WHERE id=$1",
     [target]
   );
   expect((await eventFor('saved_search.publication', target)).id).toBe(
@@ -359,7 +359,7 @@ it('groups daily and weekly deliveries in independent UTC buckets and retries wi
     'UPDATE notification_email_preferences SET listing_status=true WHERE user_id=5'
   );
   await engine.query(
-    'UPDATE business_listings SET status=\'suspended\' WHERE id=$1',
+    "UPDATE business_listings SET status='suspended' WHERE id=$1",
     [two]
   );
   await processOutboxEvent(weekly);

@@ -20,14 +20,12 @@ export const list = async (req, res) =>
 export const detail = async (req, res) =>
   res.json({ savedSearch: await getSavedSearch(req.user.id, id(req)) });
 export const create = async (req, res) =>
-  res
-    .status(201)
-    .json({
-      savedSearch: await createSavedSearch(
-        req.user.id,
-        createSavedSearchSchema.parse(req.body)
-      ),
-    });
+  res.status(201).json({
+    savedSearch: await createSavedSearch(
+      req.user.id,
+      createSavedSearchSchema.parse(req.body)
+    ),
+  });
 export const update = async (req, res) =>
   res.json({
     savedSearch: await updateSavedSearch(

@@ -83,10 +83,18 @@ const environmentSchema = z
         );
       }, 'FRONTEND_URL must use HTTP(S) without credentials')
       .optional(),
-    DOCUMENT_QUARANTINE_REQUIRED: z
-      .enum(['true', 'false'])
-      .default('false')
-      .transform(value => value === 'true'),
+    CLAMAV_HOST: z
+      .string()
+      .trim()
+      .regex(/^[a-zA-Z0-9.:-]+$/)
+      .optional(),
+    CLAMAV_PORT: z.coerce.number().int().min(1).max(65535).default(3310),
+    CLAMAV_TIMEOUT_MS: z.coerce
+      .number()
+      .int()
+      .min(1000)
+      .max(30_000)
+      .default(15_000),
     DOCUMENT_STORAGE_DRIVER: z.enum(['r2', 'mock']).default('mock'),
     R2_ACCOUNT_ID: z.string().optional(),
     R2_ACCESS_KEY_ID: z.string().optional(),
@@ -125,6 +133,8 @@ const environmentSchema = z
     }
     if (environment.NODE_ENV === 'production') {
       for (const [key, configured] of [
+        ['ADMIN_MFA_REQUIRED', environment.ADMIN_MFA_REQUIRED],
+        ['CLAMAV_HOST', Boolean(environment.CLAMAV_HOST)],
         [
           'DOCUMENT_STORAGE_DRIVER',
           environment.DOCUMENT_STORAGE_DRIVER === 'r2',
@@ -145,6 +155,10 @@ const environmentSchema = z
       }
       for (const [key, urls] of [
         ['CORS_ORIGINS', environment.CORS_ORIGINS.split(',')],
+        [
+          'R2_ENDPOINT',
+          environment.R2_ENDPOINT ? [environment.R2_ENDPOINT] : [],
+        ],
         [
           'FRONTEND_URL',
           environment.FRONTEND_URL ? [environment.FRONTEND_URL] : [],

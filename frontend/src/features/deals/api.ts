@@ -326,7 +326,9 @@ export const markDealConversationRead = (conversationId: number) =>
   );
 
 const conversationDocumentSchema = z.object({
-  status: z.enum(["pending", "available"]).optional(),
+  status: z
+    .enum(["pending", "available", "rejected", "scan_failed"])
+    .optional(),
   id: z.number().int().positive(),
   originalFilename: z.string(),
   mimeType: z.string(),

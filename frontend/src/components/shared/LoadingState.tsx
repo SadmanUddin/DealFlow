@@ -1,4 +1,4 @@
-export function LoadingState({ label = 'Loading' }: { label?: string }) {
+export function LoadingState({ label = "Loading" }: { label?: string }) {
   return (
     <div
       aria-live="polite"

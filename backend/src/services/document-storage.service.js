@@ -1,7 +1,7 @@
-// import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import {
   DeleteObjectCommand,
   GetObjectCommand,
+  ListObjectsV2Command,
   S3Client,
 } from '@aws-sdk/client-s3';
 import { Upload } from '@aws-sdk/lib-storage';
@@ -29,61 +29,81 @@ const getAdapter = () => {
       accessKeyId: env.R2_ACCESS_KEY_ID,
       secretAccessKey: env.R2_SECRET_ACCESS_KEY,
     },
+    maxAttempts: 2,
+    requestHandler: { connectionTimeout: 3000, requestTimeout: 15_000 },
     requestChecksumCalculation: 'WHEN_REQUIRED',
   });
-  const storageError = () =>
-    new AppError(
+  const storageError = (cause, operation) => {
+    const status = cause?.$metadata?.httpStatusCode;
+    const error = new AppError(
       503,
       'DOCUMENT_STORAGE_UNAVAILABLE',
       'Document storage is temporarily unavailable'
     );
+    error.permanent = [400, 401, 403, 405, 413].includes(status);
+    logger.warn('Object storage operation failed', { operation, status });
+    return error;
+  };
+  const send = (command, signal) =>
+    client.send(command, {
+      abortSignal: globalThis.AbortSignal.any(
+        [signal, globalThis.AbortSignal.timeout(20_000)].filter(Boolean)
+      ),
+    });
+  const bucket = { Bucket: env.R2_BUCKET_NAME };
   adapter = {
     async upload(key, body, contentType) {
+      const abortController = new globalThis.AbortController();
+      const timer = setTimeout(() => abortController.abort(), 90_000);
+      timer.unref();
       try {
         await new Upload({
           client,
-
-          params: {
-            Bucket: env.R2_BUCKET_NAME,
-
-            Key: key,
-
-            Body: body,
-
-            ContentType: contentType,
-          },
-
+          abortController,
+          params: { ...bucket, Key: key, Body: body, ContentType: contentType },
           queueSize: 1,
-
           partSize: 5 * 1024 * 1024,
-
           leavePartsOnError: false,
         }).done();
       } catch (error) {
-        logger.warn('Document storage upload failed', {
-          status: error?.$metadata?.httpStatusCode,
-        });
-        throw storageError();
+        throw storageError(error, 'upload');
+      } finally {
+        clearTimeout(timer);
       }
     },
-    async download(key) {
+    async download(key, { signal } = {}) {
       try {
         return (
-          await client.send(
-            new GetObjectCommand({ Bucket: env.R2_BUCKET_NAME, Key: key })
-          )
+          await send(new GetObjectCommand({ ...bucket, Key: key }), signal)
         ).Body;
-      } catch {
-        throw storageError();
+      } catch (error) {
+        throw storageError(error, 'download');
       }
     },
-    async remove(key) {
+    async remove(key, { signal } = {}) {
       try {
-        await client.send(
-          new DeleteObjectCommand({ Bucket: env.R2_BUCKET_NAME, Key: key })
+        await send(new DeleteObjectCommand({ ...bucket, Key: key }), signal);
+      } catch (error) {
+        if (
+          error?.$metadata?.httpStatusCode === 404 &&
+          error.name === 'NoSuchKey'
+        )
+          return;
+        throw storageError(error, 'delete');
+      }
+    },
+    async inventory(cursor) {
+      try {
+        return await send(
+          new ListObjectsV2Command({
+            ...bucket,
+            Prefix: 'documents/',
+            MaxKeys: 100,
+            ContinuationToken: cursor,
+          })
         );
-      } catch {
-        throw storageError();
+      } catch (error) {
+        throw storageError(error, 'inventory');
       }
     },
   };
@@ -96,3 +116,4 @@ export const setDocumentStorageAdapter = value => {
 export const uploadObject = (...args) => getAdapter().upload(...args);
 export const downloadObject = (...args) => getAdapter().download(...args);
 export const removeObject = (...args) => getAdapter().remove(...args);
+export const listDocumentObjects = (...args) => getAdapter().inventory(...args);

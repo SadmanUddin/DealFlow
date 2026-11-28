@@ -197,8 +197,12 @@ export const getAdminMfaStatus = async id => {
   };
 };
 
-export const beginAdminMfa = async (id, password) => {
-  if (getEnvironment().ADMIN_MFA_REQUIRED) throw changed();
+export const beginAdminMfa = async (
+  id,
+  password,
+  { operator = false } = {}
+) => {
+  if (getEnvironment().ADMIN_MFA_REQUIRED && !operator) throw changed();
   const admin = await reauthenticate(id, password);
   if (admin.secret) throw changed();
   const secret = new Secret({ size: 20 }).base32;
@@ -217,8 +221,13 @@ export const beginAdminMfa = async (id, password) => {
   return { secret, qr };
 };
 
-export const activateAdminMfa = async (id, password, code) => {
-  if (getEnvironment().ADMIN_MFA_REQUIRED) throw changed();
+export const activateAdminMfa = async (
+  id,
+  password,
+  code,
+  { operator = false } = {}
+) => {
+  if (getEnvironment().ADMIN_MFA_REQUIRED && !operator) throw changed();
   const admin = await reauthenticate(id, password);
   if (!admin.pending || admin.secret || admin.pendingUntil <= new Date())
     throw changed();
@@ -231,6 +240,7 @@ export const activateAdminMfa = async (id, password, code) => {
       mfa_pending_until: null,
       mfa_last_step: step,
       mfa_recovery: recoveryCodes.map(value => recoveryHash(id, value)),
+      session_generation: sql`${users.session_generation} + 1`,
     },
     and(
       adminWhere(id, admin.generation),
@@ -281,6 +291,7 @@ export const removeAdminMfa = async (id, password, code) => {
       mfa_pending_until: null,
       mfa_last_step: null,
       mfa_recovery: [],
+      session_generation: sql`${users.session_generation} + 1`,
     },
     and(adminWhere(id, admin.generation), eq(users.mfa_secret, admin.secret))
   );

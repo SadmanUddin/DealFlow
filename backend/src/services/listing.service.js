@@ -1,12 +1,4 @@
-import {
-  and,
-  asc,
-  desc,
-  eq,
-  inArray,
-  or,
-  sql,
-} from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import { db } from '#config/database.js';
 import { businessListings } from '#models/listing.model.js';
 import { publicListingStatuses } from '#utils/listing-visibility.js';
@@ -42,7 +34,6 @@ const sellerFields = {
   rejectionReason: businessListings.rejection_reason,
   updatedAt: businessListings.updated_at,
 };
-const adminFields = { ...sellerFields, sellerId: businessListings.seller_id };
 
 const notFound = () =>
   new AppError(404, 'LISTING_NOT_FOUND', 'Business listing was not found');
@@ -106,9 +97,9 @@ export const getPublicListings = async ({
     availability === 'all'
       ? inArray(businessListings.status, publicListingStatuses)
       : eq(
-        businessListings.status,
-        availability === 'sold' ? 'sold' : 'published'
-      ),
+          businessListings.status,
+          availability === 'sold' ? 'sold' : 'published'
+        ),
   ];
   const where = and(...filters, ...marketplaceCriteria(criteria));
   const listingDate =
@@ -287,51 +278,6 @@ export const deleteDraftListing = async (sellerId, id) => {
     .limit(1);
   if (!exists) throw notFound();
   throw invalidTransition('Only draft listings can be deleted');
-};
-
-export const getAdminListings = async ({ page, limit, status }) => {
-  const where = status ? eq(businessListings.status, status) : undefined;
-  const [rows, countRows] = await Promise.all([
-    db
-      .select(adminFields)
-      .from(businessListings)
-      .where(where)
-      .orderBy(desc(businessListings.created_at))
-      .limit(limit)
-      .offset((page - 1) * limit),
-    db
-      .select({ count: sql`count(*)::int` })
-      .from(businessListings)
-      .where(where),
-  ]);
-  return {
-    listings: rows,
-    pagination: pagination(page, limit, countRows[0]?.count ?? 0),
-  };
-};
-
-export const moderateListing = async (id, { action, rejectionReason }) => {
-  const approval = action === 'approve';
-  const [listing] = await db
-    .update(businessListings)
-    .set({
-      status: approval ? 'published' : 'rejected',
-      published_at: approval ? new Date() : null,
-      rejection_reason: approval ? null : rejectionReason,
-      updated_at: new Date(),
-    })
-    .where(
-      and(eq(businessListings.id, id), eq(businessListings.status, 'pending'))
-    )
-    .returning(adminFields);
-  if (listing) return listing;
-  const [exists] = await db
-    .select({ id: businessListings.id })
-    .from(businessListings)
-    .where(eq(businessListings.id, id))
-    .limit(1);
-  if (!exists) throw notFound();
-  throw invalidTransition('Only pending listings can be moderated');
 };
 
 export const isSellerEmailVerified = async sellerId => {

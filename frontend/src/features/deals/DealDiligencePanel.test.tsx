@@ -337,7 +337,9 @@ describe("deal diligence", () => {
         name: "Link to deal · records.csv · File #8",
       }),
     );
-    await waitFor(() => expect(api.linkDealDocument).toHaveBeenCalledWith(11, 8));
+    await waitFor(() =>
+      expect(api.linkDealDocument).toHaveBeenCalledWith(11, 8),
+    );
     expect(
       await screen.findByRole("button", {
         name: "Download records.csv · File #8",

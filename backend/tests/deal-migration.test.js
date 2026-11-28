@@ -94,12 +94,12 @@ describe('Phase 8 migration sequence', () => {
       'CREATE TRIGGER "deals_status_transition_guard"'
     );
     expect(migration).toContain(
-      'OLD.status = \'proposed\' AND NEW.status IN (\'negotiating\',\'accepted\',\'cancelled\',\'rejected\')'
+      "OLD.status = 'proposed' AND NEW.status IN ('negotiating','accepted','cancelled','rejected')"
     );
     expect(migration).toContain(
-      'OLD.status = \'accepted\' AND NEW.status IN (\'completed\',\'cancelled\')'
+      "OLD.status = 'accepted' AND NEW.status IN ('completed','cancelled')"
     );
-    expect(migration).toContain('NEW.status <> \'pending\'');
+    expect(migration).toContain("NEW.status <> 'pending'");
     expect(migration).toContain('CREATE TRIGGER "deal_offers_no_delete"');
     expect(migration).toContain('BEFORE DELETE ON "deal_offers"');
   });
@@ -120,13 +120,13 @@ describe('Phase 8 migration sequence', () => {
     );
     expect(migration.match(/DEFERRABLE INITIALLY DEFERRED/g)).toHaveLength(3);
     expect(migration).toContain(
-      'current_status = \'accepted\' OR current_accepted_at IS NOT NULL'
+      "current_status = 'accepted' OR current_accepted_at IS NOT NULL"
     );
     expect(migration).toContain(
       'ALTER TABLE "deals" ADD CONSTRAINT "deals_accepted_at_valid"'
     );
     expect(migration).toContain('UPDATE deals AS deal');
-    expect(migration).toContain('activity.event_type = \'offer.accepted\'');
+    expect(migration).toContain("activity.event_type = 'offer.accepted'");
     expect(migration).toContain(
       'Validate existing rows without rewriting historical negotiation records'
     );
