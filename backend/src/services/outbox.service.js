@@ -10,9 +10,13 @@ import {
 import { users } from '#models/user.model.js';
 import { sendEmail } from '#services/email/email.adapter.js';
 import { listingEmailTemplate } from '#services/email/templates/listing-notification.js';
-import { matchSavedSearchPublication, sendSavedSearchEmail } from '#services/saved-search-alert.service.js';
+import {
+  matchSavedSearchPublication,
+  sendSavedSearchEmail,
+} from '#services/saved-search-alert.service.js';
 import { decryptVerificationToken } from '#services/auth.service.js';
 import { getEnvironment } from '#config/env.js';
+import { processDocumentJob } from '#services/document-jobs.service.js';
 import logger from '#config/logger.js';
 
 const maxAttempts = 8;
@@ -30,8 +34,20 @@ export const claimOutboxBatch = async (limit = 20, { eventId } = {}) => {
         AND ((status = 'pending' AND available_at <= now())
          OR (status = 'processing' AND locked_at < now() - interval '60 seconds'))
         AND (${eventIdFilter}::integer IS NULL OR id = ${eventIdFilter})
+        AND (type NOT IN ('document.scan', 'document.delete', 'document.orphan') OR attempts < ${maxAttempts})
       ORDER BY available_at, id
       FOR UPDATE SKIP LOCKED LIMIT ${limit}
+    ), exhausted AS (
+      SELECT id FROM outbox_events
+      WHERE type IN ('document.scan', 'document.delete', 'document.orphan')
+        AND status = 'processing' AND locked_at < now() - interval '60 seconds'
+        AND attempts >= ${maxAttempts}
+        AND (${eventIdFilter}::integer IS NULL OR id = ${eventIdFilter})
+      ORDER BY id FOR UPDATE SKIP LOCKED LIMIT ${limit}
+    ), expired AS (
+      UPDATE outbox_events AS event SET status = 'dead', locked_at = NULL,
+        lock_token = NULL, last_error = 'Document lease retry budget exhausted'
+      FROM exhausted WHERE event.id = exhausted.id
     )
     UPDATE outbox_events AS event
     SET status = 'processing', attempts = event.attempts + 1,
@@ -193,7 +209,13 @@ const processDealEvent = async (event, assertLease) => {
           signal: event.signal,
         });
       } catch (error) {
-        if (error.permanent) continue;
+        if (error.permanent) {
+          logger.warn('Permanent deal notification email failure', {
+            eventId: event.id,
+            userId: recipient.id,
+          });
+          continue;
+        }
         throw error;
       }
     }
@@ -246,6 +268,12 @@ export const processOutboxEvent = async (
     });
     return;
   }
+  if (
+    event.type === 'document.scan' ||
+    event.type === 'document.delete' ||
+    event.type === 'document.orphan'
+  )
+    return processDocumentJob(event, assertLease);
   if (event.type === 'saved_search.publication') {
     await assertLease();
     return matchSavedSearchPublication(event.payload);
@@ -307,7 +335,14 @@ export const failOutboxEvent = async (event, error) => {
     : 'Retryable processing failure';
   const delayMs = Math.min(
     3600000,
-    5000 * 2 ** Math.max(0, event.attempts - 1)
+    Math.max(
+      error.retryAfterMs ?? 0,
+      Math.round(
+        5000 *
+          2 ** Math.max(0, event.attempts - 1) *
+          (0.75 + Math.random() * 0.5)
+      )
+    )
   );
   const [updated] = await db
     .update(outboxEvents)

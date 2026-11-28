@@ -183,6 +183,13 @@
       "when": 1795612528100,
       "tag": "0025_serialize_pending_offer_check",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1795889485547,
+      "tag": "0026_document_security_lifecycle",
+      "breakpoints": true
     }
   ]
 }

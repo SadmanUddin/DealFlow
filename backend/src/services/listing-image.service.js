@@ -221,17 +221,17 @@ export const removeListingImage = async (listingId, sellerId) => {
 export const getListingImage = async (listingId, viewerId) => {
   const access = viewerId
     ? or(
-      inArray(businessListings.status, ['published', 'sold']),
-      and(
-        eq(businessListings.seller_id, viewerId),
-        inArray(businessListings.status, [
-          'draft',
-          'pending',
-          'rejected',
-          'published',
-        ])
+        inArray(businessListings.status, ['published', 'sold']),
+        and(
+          eq(businessListings.seller_id, viewerId),
+          inArray(businessListings.status, [
+            'draft',
+            'pending',
+            'rejected',
+            'published',
+          ])
+        )
       )
-    )
     : inArray(businessListings.status, ['published', 'sold']);
   const [listing] = await db
     .select({

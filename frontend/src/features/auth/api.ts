@@ -33,7 +33,9 @@ function fetchCsrfToken(): Promise<string> {
   return csrfRequest;
 }
 
-export async function withCsrfRetry<T>(operation: () => Promise<T>): Promise<T> {
+export async function withCsrfRetry<T>(
+  operation: () => Promise<T>,
+): Promise<T> {
   if (!hasCsrfToken()) await fetchCsrfToken();
   try {
     return await operation();
@@ -157,7 +159,12 @@ export async function updateProfile(name: string): Promise<UserProfile> {
   });
 }
 
-export const deactivateAccount = (password: string) => withCsrfRetry(() => apiClient.patch<MessageResponse>("/users/deactivate", { password }).then(({ data }) => data));
+export const deactivateAccount = (password: string) =>
+  withCsrfRetry(() =>
+    apiClient
+      .patch<MessageResponse>("/users/deactivate", { password })
+      .then(({ data }) => data),
+  );
 
 export function normalizeAuthError(error: unknown): ApiError {
   return toApiError(error);

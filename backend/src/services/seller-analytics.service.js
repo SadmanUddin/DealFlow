@@ -39,7 +39,10 @@ export async function getSellerAnalytics(
   const viewStart = coverage?.slice(0, 10) ?? null;
   const recent = day(new Date(Date.parse(today) - 6 * dayMs));
   const listingFilter = ids.length
-    ? sql`AND id IN (${sql.join(ids.map(id => sql`${id}`), sql`, `)})`
+    ? sql`AND id IN (${sql.join(
+        ids.map(id => sql`${id}`),
+        sql`, `
+      )})`
     : sql``;
 
   const {
@@ -177,8 +180,8 @@ export async function getSellerAnalytics(
     const bucketEnd =
       interval === 'month'
         ? day(
-          new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1))
-        )
+            new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1))
+          )
         : day(new Date(date.getTime() + dayMs));
     points.set(bucket, {
       date: bucket,

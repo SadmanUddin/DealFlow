@@ -11,7 +11,7 @@ import { users } from '#models/user.model.js';
 import { conversationDocuments } from '#models/conversation.model.js';
 import { AppError } from '#utils/app-error.js';
 import { canTransitionDeal } from '#utils/deal-rules.js';
-import { downloadObject } from '#services/document-storage.service.js';
+import { openVerifiedDocument } from '#services/document-verification.service.js';
 
 const notFound = () =>
   new AppError(404, 'DEAL_NOT_FOUND', 'Deal was not found');
@@ -196,15 +196,15 @@ export const getDeal = async (dealId, userId, isAdmin = false) => {
   const [agreedOffer] =
     visibleDeal.closing_revision !== undefined && deal.accepted_at
       ? await db
-        .select({ amount: dealOffers.amount, currency: dealOffers.currency })
-        .from(dealOffers)
-        .where(
-          and(
-            eq(dealOffers.deal_id, dealId),
-            eq(dealOffers.status, 'accepted')
+          .select({ amount: dealOffers.amount, currency: dealOffers.currency })
+          .from(dealOffers)
+          .where(
+            and(
+              eq(dealOffers.deal_id, dealId),
+              eq(dealOffers.status, 'accepted')
+            )
           )
-        )
-        .limit(1)
+          .limit(1)
       : [];
   return {
     ...visibleDeal,
@@ -547,9 +547,9 @@ export const listDealActivities = async (
   const visibleActivity = isParticipant
     ? eq(dealActivities.deal_id, dealId)
     : and(
-      eq(dealActivities.deal_id, dealId),
-      sql`NOT (${dealActivities.metadata} ?| ARRAY['checklistItemId', 'documentRequestId'])`
-    );
+        eq(dealActivities.deal_id, dealId),
+        sql`NOT (${dealActivities.metadata} ?| ARRAY['checklistItemId', 'documentRequestId'])`
+      );
   const [activities, counts] = await Promise.all([
     db
       .select({
@@ -577,10 +577,10 @@ export const listDealActivities = async (
     activities: isParticipant
       ? activities
       : activities.map(activity =>
-        activity.event_type.startsWith('deal.closing_')
-          ? { ...activity, metadata: {} }
-          : activity
-      ),
+          activity.event_type.startsWith('deal.closing_')
+            ? { ...activity, metadata: {} }
+            : activity
+        ),
     pagination: page(pageNo, limit, total),
   };
 };
@@ -672,12 +672,13 @@ export const listDealDocuments = async (
   return { documents, pagination: page(pageNo, limit, total) };
 };
 
-export const getDealDocumentDownload = async (dealId, documentId, userId) => {
+const authorizedDealDocument = async (dealId, documentId, userId) => {
   await participantDeal(dealId, userId);
   const [row] = await db
     .select({
       id: conversationDocuments.id,
       storage_key: conversationDocuments.storage_key,
+      sha256: conversationDocuments.sha256,
       original_filename: conversationDocuments.original_filename,
       mime_type: conversationDocuments.mime_type,
       size_bytes: conversationDocuments.size_bytes,
@@ -702,5 +703,12 @@ export const getDealDocumentDownload = async (dealId, documentId, userId) => {
       'DOCUMENT_NOT_FOUND',
       'Deal document was not found'
     );
-  return { row, stream: await downloadObject(row.storage_key) };
+  return row;
+};
+
+export const getDealDocumentDownload = async (dealId, documentId, userId) => {
+  const row = await authorizedDealDocument(dealId, documentId, userId);
+  return openVerifiedDocument(row, () =>
+    authorizedDealDocument(dealId, documentId, userId)
+  );
 };

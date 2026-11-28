@@ -848,8 +848,8 @@ describe('Phase 7 dashboard and audit APIs', () => {
     const migration = readFileSync('drizzle/0011_phase7_schema.sql', 'utf8');
     expect(bootstrap).toContain('email_verified = true');
     expect(bootstrap).toContain('ON CONFLICT (id) DO NOTHING');
-    expect(bootstrap).toContain('createHash(\'sha256\')');
-    expect(recovery).toContain('role = \'admin\' AND is_active = true');
+    expect(bootstrap).toContain("createHash('sha256')");
+    expect(recovery).toContain("role = 'admin' AND is_active = true");
     expect(recovery).toContain('UPDATE public.auth_sessions');
     expect(migration).toContain('BEFORE UPDATE OR DELETE ON admin_audit_logs');
     expect(migration).toContain('users_protect_last_active_admin');

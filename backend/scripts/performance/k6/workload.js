@@ -86,26 +86,26 @@ if (name === 'recovery') {
 
 const scenario = workload.iterations
   ? {
-    executor: 'shared-iterations',
-    vus: 1,
-    iterations: workload.iterations,
-    maxDuration: workload.seconds + 's',
-  }
+      executor: 'shared-iterations',
+      vus: 1,
+      iterations: workload.iterations,
+      maxDuration: workload.seconds + 's',
+    }
   : workload.stages
     ? {
-      executor: 'ramping-vus',
-      startVUs: workload.start,
-      stages: workload.stages.map(([duration, target]) => ({
-        duration: duration + 's',
-        target,
-      })),
-      gracefulRampDown: '3s',
-    }
+        executor: 'ramping-vus',
+        startVUs: workload.start,
+        stages: workload.stages.map(([duration, target]) => ({
+          duration: duration + 's',
+          target,
+        })),
+        gracefulRampDown: '3s',
+      }
     : {
-      executor: 'constant-vus',
-      vus: workload.vus,
-      duration: workload.seconds + 's',
-    };
+        executor: 'constant-vus',
+        vus: workload.vus,
+        duration: workload.seconds + 's',
+      };
 export const options = {
   scenarios: { [name]: { ...scenario, gracefulStop: '4s' } },
   thresholds,
@@ -140,16 +140,16 @@ const listing = id => body =>
   ['published', 'sold'].includes(body.listing.status);
 const analytics =
   (days, ids = []) =>
-    body => {
-      const value = body?.analytics;
-      return (
-        Number.isInteger(value?.listingCount) &&
+  body => {
+    const value = body?.analytics;
+    return (
+      Number.isInteger(value?.listingCount) &&
       Array.isArray(value?.trends) &&
       value.trends.length === days &&
       Array.isArray(value.listings) &&
       value.listings.map(item => item.id).join(',') === ids.join(',')
-      );
-    };
+    );
+  };
 const route = (endpoint, path, validate, role) => ({
   endpoint,
   path,

@@ -1,22 +1,24 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { Transform } from 'node:stream';
 import { TextDecoder } from 'node:util';
-import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull, or, sql } from 'drizzle-orm';
 import Busboy from 'busboy';
 import { db } from '#config/database.js';
+import { outboxEvents } from '#models/phase6.model.js';
 import { conversationDocuments } from '#models/conversation.model.js';
 import { getEnvironment } from '#config/env.js';
 import { AppError } from '#utils/app-error.js';
 import { getParticipantConversation } from '#services/conversation.service.js';
 import {
-  downloadObject,
   removeObject,
   uploadObject,
 } from '#services/document-storage.service.js';
+import { openVerifiedDocument } from '#services/document-verification.service.js';
 import { sanitizeFilename } from '#validations/document.validation.js';
 
 const publicFields = {
   id: conversationDocuments.id,
+  status: conversationDocuments.status,
   originalFilename: conversationDocuments.original_filename,
   mimeType: conversationDocuments.mime_type,
   sizeBytes: conversationDocuments.size_bytes,
@@ -95,6 +97,8 @@ export const uploadConversationDocument = async (
     let uploadPromise;
     let inspection;
     let completed = false;
+    let persistenceAttempted = false;
+    let storageStarted = false;
     let parser;
     try {
       parser = Busboy({
@@ -169,20 +173,36 @@ export const uploadConversationDocument = async (
       stream.on('limit', () => {
         tooLarge = true;
       });
-      uploadPromise = uploadObject(
-        key,
-        stream.pipe(inspection),
-        mime ?? 'application/octet-stream'
-      );
+      uploadPromise = Promise.resolve()
+        .then(async () => {
+          await db.insert(outboxEvents).values({
+            event_key: `document.orphan:${key}`,
+            type: 'document.orphan',
+            payload: { storageKey: key },
+            available_at: new Date(Date.now() + 24 * 60 * 60 * 1000),
+          });
+          storageStarted = true;
+          await uploadObject(
+            key,
+            stream.pipe(inspection),
+            mime ?? 'application/octet-stream'
+          );
+        })
+        .catch(error => {
+          stream.unpipe(inspection);
+          inspection.destroy();
+          stream.resume();
+          throw error;
+        });
       uploadPromise.catch(() => {});
     });
     parser.on('filesLimit', () => {
       invalid = true;
     });
     const cleanup = async () => {
-      if (!uploadPromise) return;
+      if (!uploadPromise || persistenceAttempted) return;
       await uploadPromise.catch(() => {});
-      await removeObject(key).catch(() => {});
+      if (storageStarted) await removeObject(key).catch(() => {});
     };
     const terminate = async () => {
       if (completed) return;
@@ -215,9 +235,8 @@ export const uploadConversationDocument = async (
             'File type or content is not supported'
           );
         const checksum = hash.digest('hex');
-        const status = env.DOCUMENT_QUARANTINE_REQUIRED
-          ? 'pending'
-          : 'available';
+        const status = 'pending';
+        persistenceAttempted = true;
         const [row] = await db
           .insert(conversationDocuments)
           .values({
@@ -249,7 +268,10 @@ export const listConversationDocuments = async (
   await getParticipantConversation(conversationId, userId);
   const where = and(
     eq(conversationDocuments.conversation_id, conversationId),
-    eq(conversationDocuments.status, 'available'),
+    or(
+      eq(conversationDocuments.status, 'available'),
+      eq(conversationDocuments.uploaded_by, userId)
+    ),
     isNull(conversationDocuments.deleted_at)
   );
   const [documents, counts] = await Promise.all([
@@ -281,7 +303,9 @@ export const getConversationDocumentDownload = async (
   userId
 ) => {
   const row = await authorizedDocument(conversationId, documentId, userId);
-  return { row, stream: await downloadObject(row.storage_key) };
+  return openVerifiedDocument(row, () =>
+    authorizedDocument(conversationId, documentId, userId)
+  );
 };
 
 export const deleteConversationDocument = async (
@@ -290,19 +314,18 @@ export const deleteConversationDocument = async (
   userId
 ) => {
   await getParticipantConversation(conversationId, userId);
+  const owner = and(
+    eq(conversationDocuments.id, documentId),
+    eq(conversationDocuments.conversation_id, conversationId),
+    eq(conversationDocuments.uploaded_by, userId)
+  );
   const [row] = await db
     .select()
     .from(conversationDocuments)
-    .where(
-      and(
-        eq(conversationDocuments.id, documentId),
-        eq(conversationDocuments.conversation_id, conversationId),
-        eq(conversationDocuments.uploaded_by, userId),
-        isNull(conversationDocuments.deleted_at)
-      )
-    )
+    .where(owner)
     .limit(1);
   if (!row) throw fail(404, 'DOCUMENT_NOT_FOUND', 'Document was not found');
+  if (row.deleted_at) return;
   await db
     .update(conversationDocuments)
     .set({
@@ -310,41 +333,5 @@ export const deleteConversationDocument = async (
       deleted_at: new Date(),
       updated_at: new Date(),
     })
-    .where(eq(conversationDocuments.id, documentId));
-  try {
-    await removeObject(row.storage_key);
-    await db
-      .update(conversationDocuments)
-      .set({ status: 'deleted', updated_at: new Date() })
-      .where(eq(conversationDocuments.id, documentId));
-  } catch {
-    throw fail(
-      503,
-      'DOCUMENT_CLEANUP_PENDING',
-      'Document was deleted and storage cleanup will be retried'
-    );
-  }
-};
-
-export const retryPendingDocumentCleanup = async (limit = 50) => {
-  const rows = await db
-    .select()
-    .from(conversationDocuments)
-    .where(eq(conversationDocuments.status, 'deletion_pending'))
-    .limit(limit);
-  const results = await Promise.all(
-    rows.map(async row => {
-      try {
-        await removeObject(row.storage_key);
-        await db
-          .update(conversationDocuments)
-          .set({ status: 'deleted', updated_at: new Date() })
-          .where(eq(conversationDocuments.id, row.id));
-        return { documentId: row.id, removed: true };
-      } catch {
-        return { documentId: row.id, removed: false };
-      }
-    })
-  );
-  return results;
+    .where(and(owner, isNull(conversationDocuments.deleted_at)));
 };

@@ -114,9 +114,13 @@ describe("authentication pages", () => {
         "The connected API does not provide administrator MFA settings.",
       );
       expect(get).toHaveBeenCalledWith("/auth/admin-mfa");
-      await userEvent.click(within(panel).getByRole("button", { name: "Try again" }));
+      await userEvent.click(
+        within(panel).getByRole("button", { name: "Try again" }),
+      );
       expect(
-        await within(panel).findByText("MFA enrollment is unavailable. Contact your operator."),
+        await within(panel).findByText(
+          "MFA enrollment is unavailable. Contact your operator.",
+        ),
       ).toBeVisible();
     } finally {
       get.mockRestore();

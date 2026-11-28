@@ -203,7 +203,8 @@ export function ListingDetailsPage() {
   const imageFailed = failedImageUrl === listing.imageUrl;
   const viewPreference =
     import.meta.env.VITE_LISTING_VIEW_TRACKING === "true" &&
-    user?.emailVerified && user.role !== "admin" ? (
+    user?.emailVerified &&
+    user.role !== "admin" ? (
       <ListingViewPreference key={user.id} accountId={user.id} listingId={id} />
     ) : null;
   if (listing.status === "sold") {

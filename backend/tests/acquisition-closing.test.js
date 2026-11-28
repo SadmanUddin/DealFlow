@@ -122,8 +122,8 @@ describe('acquisition closing on the migrated PostgreSQL schema', () => {
     await engine.query(
       `
       WITH document AS (
-        INSERT INTO conversation_documents(conversation_id, uploaded_by, storage_key, original_filename, mime_type, size_bytes, sha256, status)
-        VALUES ($1, 2, 'test/private', 'contract.pdf', 'application/pdf', 100, repeat('a', 64), 'available') RETURNING id
+        INSERT INTO conversation_documents(conversation_id, uploaded_by, storage_key, original_filename, mime_type, size_bytes, sha256, status, scanned_at)
+        VALUES ($1, 2, 'test/private', 'contract.pdf', 'application/pdf', 100, repeat('a', 64), 'available', now()) RETURNING id
       )
       INSERT INTO deal_documents(deal_id, conversation_document_id, linked_by)
       SELECT $2, id, 2 FROM document
@@ -140,7 +140,7 @@ describe('acquisition closing on the migrated PostgreSQL schema', () => {
       updateDealStatus(dealId, buyer, 'buyer', 'completed')
     ).rejects.toMatchObject({ status: 409 });
     await expect(
-      engine.query('UPDATE deals SET status = \'completed\' WHERE id = $1', [
+      engine.query("UPDATE deals SET status = 'completed' WHERE id = $1", [
         dealId,
       ])
     ).rejects.toMatchObject({ code: '23514' });
@@ -264,7 +264,7 @@ describe('acquisition closing on the migrated PostgreSQL schema', () => {
     ).rejects.toMatchObject({ status: 404 });
     await expect(
       engine.query(
-        'UPDATE business_listings SET status = \'published\' WHERE id = $1',
+        "UPDATE business_listings SET status = 'published' WHERE id = $1",
         [listingId]
       )
     ).rejects.toMatchObject({ code: '23514' });
@@ -442,7 +442,9 @@ it('mounts administrator MFA status and distinguishes anonymous and authorized s
       configured: false,
     });
     expect(status.headers['cache-control']).toContain('no-store');
-    const session = await request(app).get('/api/auth/me').set('Cookie', cookie);
+    const session = await request(app)
+      .get('/api/auth/me')
+      .set('Cookie', cookie);
     expect(session.status).toBe(200);
     expect(session.body.user.role).toBe('admin');
 
@@ -451,7 +453,9 @@ it('mounts administrator MFA status and distinguishes anonymous and authorized s
       .set('Cookie', cookie)
       .set('X-CSRF-Token', signIn.body.csrfToken);
     expect(logout.status).toBe(200);
-    const revoked = await request(app).get('/api/auth/me').set('Cookie', cookie);
+    const revoked = await request(app)
+      .get('/api/auth/me')
+      .set('Cookie', cookie);
     expect(revoked.status).toBe(401);
     expect(revoked.body.error.code).toBe('INVALID_SESSION');
   } finally {
@@ -635,8 +639,8 @@ it('tracks diligence and document review atomically without gating disputed or i
   const { conversation } = await startConversation(buyer, listingId);
   const insertFile = async (filename, status, uploader = seller) => {
     const { rows } = await engine.query(
-      `INSERT INTO conversation_documents(conversation_id, uploaded_by, storage_key, original_filename, mime_type, size_bytes, sha256, status)
-       VALUES ($1, $2, $3, $4, 'application/pdf', 100, repeat('a', 64), $5) RETURNING id`,
+      `INSERT INTO conversation_documents(conversation_id, uploaded_by, storage_key, original_filename, mime_type, size_bytes, sha256, status, scanned_at)
+       VALUES ($1, $2, $3, $4, 'application/pdf', 100, repeat('a', 64), $5::varchar, CASE WHEN $5::varchar = 'available' THEN now() END) RETURNING id`,
       [conversation.id, uploader, `private/${filename}`, filename, status]
     );
     return rows[0].id;
@@ -688,7 +692,7 @@ it('tracks diligence and document review atomically without gating disputed or i
     (await actOnRequest(buyerSession, { action: 'accept', revision: 1 })).status
   ).toBe(409);
   await engine.query(
-    'UPDATE conversation_documents SET status = \'deleted\', deleted_at = now() WHERE id = $1',
+    "UPDATE conversation_documents SET status = 'deleted', deleted_at = now() WHERE id = $1",
     [first]
   );
   expect(
@@ -737,7 +741,7 @@ it('tracks diligence and document review atomically without gating disputed or i
     (await actOnRequest(buyerSession, { action: 'accept', revision: 5 })).status
   ).toBe(409);
   await engine.query(
-    'UPDATE conversation_documents SET status = \'deleted\', deleted_at = now() WHERE id = $1',
+    "UPDATE conversation_documents SET status = 'deleted', deleted_at = now() WHERE id = $1",
     [revised]
   );
   const final = await read();
@@ -814,7 +818,10 @@ it('tracks diligence and document review atomically without gating disputed or i
     item => item.id === sellerCreated.body.id
   );
   expect(sellerItem).toMatchObject({
-    assigned_to: 'buyer', created_by: seller, due_date: today, overdue: false,
+    assigned_to: 'buyer',
+    created_by: seller,
+    due_date: today,
+    overdue: false,
   });
   const competingUpdates = await Promise.all([
     patch(followUp, buyerSession, { status: 'completed', revision: 0 }),
@@ -824,7 +831,9 @@ it('tracks diligence and document review atomically without gating disputed or i
     200, 409,
   ]);
   expect((await read()).body.progress).toMatchObject({
-    completed: 1, blocked: 1, overdue: 1,
+    completed: 1,
+    blocked: 1,
+    overdue: 1,
   });
   expect((await getDeal(dealId, buyer)).status).toBe('accepted');
   await act(dealId, seller, 'dispute', 0);
@@ -1048,7 +1057,9 @@ describe('seller analytics on the migrated schema', () => {
         .views
     ).toBe(2);
     await engine.query('DELETE FROM business_listings WHERE id = $1', [id]);
-    expect((await engine.query('SELECT listing_id FROM listing_view_events')).rows).toEqual([]);
+    expect(
+      (await engine.query('SELECT listing_id FROM listing_view_events')).rows
+    ).toEqual([]);
   });
 
   it('groups real inquiries, buyer offers, acceptances and confirmed closings using their own dates', async () => {
@@ -1125,7 +1136,8 @@ describe('seller analytics on the migrated schema', () => {
   });
 
   it('only shows view insights for a covered window with a sufficient sample', async () => {
-    const { getSellerAnalytics } = await import('#services/seller-analytics.service.js');
+    const { getSellerAnalytics } =
+      await import('#services/seller-analytics.service.js');
     const id = await listing();
     await engine.query(
       `INSERT INTO listing_view_events (listing_id, viewed_on)
@@ -1134,15 +1146,26 @@ describe('seller analytics on the migrated schema', () => {
     );
     const now = new Date('2026-03-08T18:00:00Z');
     const since = '2026-03-01T15:00:00Z';
-    expect((await getSellerAnalytics(seller, '7', [id], since, now)).insights).toEqual([]);
+    expect(
+      (await getSellerAnalytics(seller, '7', [id], since, now)).insights
+    ).toEqual([]);
     await engine.query(
-      'INSERT INTO listing_view_events (listing_id, viewed_on) VALUES ($1, \'2026-03-08\')',
+      "INSERT INTO listing_view_events (listing_id, viewed_on) VALUES ($1, '2026-03-08')",
       [id]
     );
-    expect((await getSellerAnalytics(seller, '7', [id], since, now)).insights).toEqual([
-      expect.objectContaining({ id, views: 100, inquiries: 0, rule: 'few_inquiries' })
+    expect(
+      (await getSellerAnalytics(seller, '7', [id], since, now)).insights
+    ).toEqual([
+      expect.objectContaining({
+        id,
+        views: 100,
+        inquiries: 0,
+        rule: 'few_inquiries',
+      }),
     ]);
-    expect((await getSellerAnalytics(seller, '30', [id], since, now)).insights).toEqual([]);
+    expect(
+      (await getSellerAnalytics(seller, '30', [id], since, now)).insights
+    ).toEqual([]);
   });
 
   it('protects tracking and seller endpoints with sessions, CSRF, browser metadata and ownership', async () => {
@@ -1150,12 +1173,12 @@ describe('seller analytics on the migrated schema', () => {
     const {
       rows: [other],
     } = await engine.query(
-      'INSERT INTO users (id,name,email,password,role,email_verified) VALUES (1000,\'Other Seller\',\'analytics-isolation@example.test\',\'fixture\',\'seller\',true) RETURNING id'
+      "INSERT INTO users (id,name,email,password,role,email_verified) VALUES (1000,'Other Seller','analytics-isolation@example.test','fixture','seller',true) RETURNING id"
     );
     const {
       rows: [foreign],
     } = await engine.query(
-      'INSERT INTO business_listings (seller_id,title,description,status) VALUES ($1,\'Other business\',\'Isolation fixture\',\'draft\') RETURNING id',
+      "INSERT INTO business_listings (seller_id,title,description,status) VALUES ($1,'Other business','Isolation fixture','draft') RETURNING id",
       [other.id]
     );
     const password = 'Seller-analytics-fixture-pass';

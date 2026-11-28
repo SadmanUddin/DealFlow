@@ -69,6 +69,12 @@ export function SellerInquiryDetailPage() {
   });
   const documentsQuery = useQuery({
     queryKey: ["conversations", id, "documents"],
+    refetchInterval: (query) =>
+      query.state.data?.documents.some(
+        (document) => document.status === "pending",
+      )
+        ? 5000
+        : false,
     queryFn: () => listInquiryDocuments(id),
     enabled: Boolean(inquiry),
     staleTime: 10_000,
@@ -126,7 +132,7 @@ export function SellerInquiryDetailPage() {
       deleteInquiryDocument(id, document.id),
     onSuccess: async () => {
       setDeleting(null);
-      setNotice("Document removed.");
+      setNotice("Access revoked. Storage deletion is queued.");
       await client.invalidateQueries({
         queryKey: ["conversations", id, "documents"],
       });
@@ -326,10 +332,25 @@ export function SellerInquiryDetailPage() {
                           dateStyle: "medium",
                         }).format(new Date(document.createdAt))}
                       </span>
+                      {document.status === "pending" ? (
+                        <span className="block text-xs text-ink-soft">
+                          Scanning
+                        </span>
+                      ) : null}
+                      {document.status === "rejected" ||
+                      document.status === "scan_failed" ? (
+                        <span className="block text-xs text-ink-soft">
+                          Security scan failed. File unavailable.
+                        </span>
+                      ) : null}
                     </span>
                     <span className="flex gap-1">
                       <Button
                         aria-label={`Download ${document.originalFilename}`}
+                        disabled={
+                          document.status !== undefined &&
+                          document.status !== "available"
+                        }
                         onClick={() => void download(document)}
                         size="icon"
                         variant="ghost"
@@ -338,6 +359,7 @@ export function SellerInquiryDetailPage() {
                       </Button>
                       <Button
                         aria-label={`Remove ${document.originalFilename}`}
+                        disabled={document.uploaderId !== user?.id}
                         onClick={() => setDeleting(document)}
                         size="icon"
                         variant="ghost"

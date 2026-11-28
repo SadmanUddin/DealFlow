@@ -53,7 +53,7 @@ try {
   const {
     rows: [instance],
   } = await pool.query(
-    'SELECT current_database() AS name, current_user AS role, to_regclass(\'public.users\') AS users, version()'
+    "SELECT current_database() AS name, current_user AS role, to_regclass('public.users') AS users, version()"
   );
   if (instance.name !== 'dealflow_perf' || instance.role !== 'dealflow_perf') {
     throw new Error('Unexpected benchmark database identity.');
@@ -321,7 +321,7 @@ try {
         const {
           rows: [row],
         } = await pool.query(
-          'SELECT count(*)::int AS pending FROM outbox_events WHERE status = \'pending\''
+          "SELECT count(*)::int AS pending FROM outbox_events WHERE status = 'pending'"
         );
         return row.pending;
       };

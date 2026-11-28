@@ -51,6 +51,12 @@ export function DealDocumentsPanel({
   const sourceDocumentsQuery = useQuery({
     queryKey: ["conversations", conversation?.id, "documents"],
     queryFn: () => listDealConversationDocuments(conversation!.id),
+    refetchInterval: (query) =>
+      query.state.data?.documents.some(
+        (document) => document.status === "pending",
+      )
+        ? 5000
+        : false,
     enabled: Boolean(conversation),
   });
   const linkMutation = useMutation({
@@ -268,11 +274,21 @@ export function DealDocumentsPanel({
                       </span>
                       <span className="text-[0.68rem] text-ink-soft">
                         {document.mimeType} · {formatBytes(document.sizeBytes)}
+                        {document.status === "pending" ? " · Scanning" : null}
+                        {document.status === "rejected" ||
+                        document.status === "scan_failed"
+                          ? " · Security scan failed"
+                          : null}
                       </span>
                     </span>
                     <Button
                       aria-label={`Link to deal · ${document.originalFilename} · File #${document.id}`}
-                      disabled={linkMutation.isPending || uploading}
+                      disabled={
+                        linkMutation.isPending ||
+                        uploading ||
+                        (document.status !== undefined &&
+                          document.status !== "available")
+                      }
                       onClick={() => linkMutation.mutate(document.id)}
                       size="sm"
                       variant="outline"

@@ -34,7 +34,14 @@ export const sendResendEmail = async (message, environment) => {
       response.status < 500 &&
       ![408, 429].includes(response.status) &&
       !retryableConflict;
+    const retryAfter = response.headers.get('Retry-After');
+    if (!error.permanent && retryAfter && /^\d+$/.test(retryAfter)) {
+      error.retryAfterMs = Math.min(3_600_000, Number(retryAfter) * 1000);
+    }
     throw error;
   }
-  return response.json();
+  const result = await response.json();
+  if (typeof result?.id !== 'string' || !result.id)
+    throw new Error('Email provider returned no delivery identifier');
+  return { id: result.id };
 };

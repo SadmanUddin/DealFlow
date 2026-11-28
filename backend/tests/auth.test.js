@@ -516,6 +516,9 @@ describe('password recovery', () => {
     }
     vi.stubEnv('EMAIL_PROVIDER', 'resend');
     vi.stubEnv('RESEND_API_KEY', 'synthetic-test-value');
+    vi.stubEnv('CLAMAV_HOST', 'scanner.test');
+    vi.stubEnv('ADMIN_MFA_REQUIRED', 'true');
+    vi.stubEnv('ADMIN_MFA_ENCRYPTION_KEY', '12'.repeat(32));
     vi.stubEnv('NODE_ENV', 'production');
     const productionResponse = await request(app)
       .post('/api/auth/forgot-password')

@@ -1,0 +1,15 @@
+services:
+  clamav:
+    image: clamav/clamav:1.4
+    platform: linux/amd64
+    ports:
+      - "127.0.0.1:3310:3310"
+    environment:
+      CLAMD_CONF_AlertExceedsMax: "yes"
+      CLAMD_CONF_AlertEncrypted: "yes"
+      CLAMD_CONF_StreamMaxLength: "11M"
+    volumes:
+      - clamav-signatures:/var/lib/clamav
+    restart: unless-stopped
+volumes:
+  clamav-signatures:

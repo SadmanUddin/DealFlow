@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { db, rowsByTable, executed, tables, downloadObject } = vi.hoisted(() => {
@@ -37,6 +38,7 @@ const { db, rowsByTable, executed, tables, downloadObject } = vi.hoisted(() => {
       'original_filename',
       'mime_type',
       'size_bytes',
+      'sha256',
     ],
   })) {
     tables[name] = { __name: name };
@@ -44,7 +46,9 @@ const { db, rowsByTable, executed, tables, downloadObject } = vi.hoisted(() => {
   }
   const rowsByTable = {};
   const executed = [];
-  const downloadObject = vi.fn(async () => ({ on() {}, pipe() {} }));
+  const downloadObject = vi.fn(async () =>
+    (await import('node:stream')).Readable.from([Buffer.alloc(100)])
+  );
   const db = {
     execute: vi.fn(async query => {
       executed.push(query);
@@ -257,7 +261,7 @@ describe('Phase 8 deal service writes', () => {
       id: 91,
     });
     expect(executed[0].query).toContain(
-      'jsonb_build_object(\'dealId\', ?::integer'
+      "jsonb_build_object('dealId', ?::integer"
     );
     expect(executed[0].query).toContain('jsonb_build_array(?::integer)');
     expect(executed[0].query).toContain('INSERT INTO deal_activities');
@@ -333,7 +337,7 @@ describe('Phase 8 deal service writes', () => {
         parentOfferId: 50,
       })
     ).resolves.toMatchObject({ id: 51, parent_offer_id: 50 });
-    expect(executed.at(-1).query).toContain('status = \'superseded\'');
+    expect(executed.at(-1).query).toContain("status = 'superseded'");
     expect(executed.at(-1).query).toContain('parent_offer_id');
     expect(executed.at(-1).query).toContain('RETURNING parent.id');
     expect(executed.at(-1).query).toContain('RETURNING inserted_offer.*');
@@ -374,14 +378,14 @@ describe('Phase 8 deal service writes', () => {
     ]);
     await respondToOffer(31, 50, 7, 'accept');
     const responseStatement = executed.at(-1).query;
-    expect(responseStatement).toContain('status = \'pending\'');
+    expect(responseStatement).toContain("status = 'pending'");
     expect(responseStatement).toContain('created_by <> ?');
     expect(responseStatement.match(/'dealId', \?::integer/g)).toHaveLength(2);
     db.executeResults.push([
       { id: 52, deal_id: 31, created_by: 7, status: 'withdrawn' },
     ]);
     await withdrawOffer(31, 52, 7);
-    expect(executed.at(-1).query).toContain('status = \'pending\'');
+    expect(executed.at(-1).query).toContain("status = 'pending'");
     expect(executed.at(-1).query).toContain('created_by = ?');
     expect(executed.at(-1).query.match(/'dealId', \?::integer/g)).toHaveLength(
       2
@@ -419,7 +423,7 @@ describe('Phase 8 deal service writes', () => {
       statement.indexOf('locked_offers AS MATERIALIZED')
     );
     expect(statement).toContain('ORDER BY offer.id');
-    expect(statement).toContain('SET status = \'accepted\'');
+    expect(statement).toContain("SET status = 'accepted'");
     expect(statement).toContain('INSERT INTO deal_activities');
     expect(statement).toContain('INSERT INTO notifications');
     expect(statement).toContain('INSERT INTO outbox_events');
@@ -530,35 +534,25 @@ describe('Phase 8 deal service writes', () => {
       pagination: { total: 1 },
     });
 
-    db.selectResults.push([dealRow]);
-    db.selectResults.push([
-      {
-        id: 90,
-        storage_key: 'private/key',
-        original_filename: 'terms.pdf',
-        mime_type: 'application/pdf',
-        size_bytes: 100,
-      },
-    ]);
-    await expect(getDealDocumentDownload(31, 90, 4)).resolves.toMatchObject({
-      row: { id: 90 },
-    });
-    expect(downloadObject).toHaveBeenCalledWith('private/key');
-
-    db.selectResults.push([dealRow]);
-    db.selectResults.push([
-      {
-        id: 90,
-        storage_key: 'private/key',
-        original_filename: 'terms.pdf',
-        mime_type: 'application/pdf',
-        size_bytes: 100,
-      },
-    ]);
-    await expect(getDealDocumentDownload(31, 90, 7)).resolves.toMatchObject({
-      row: { id: 90 },
-    });
+    const file = {
+      id: 90,
+      storage_key: 'private/key',
+      original_filename: 'terms.pdf',
+      mime_type: 'application/pdf',
+      size_bytes: 100,
+      sha256: createHash('sha256').update(Buffer.alloc(100)).digest('hex'),
+    };
+    for (const participant of [4, 7]) {
+      db.selectResults.push([dealRow], [file], [dealRow], [file]);
+      await expect(
+        getDealDocumentDownload(31, 90, participant)
+      ).resolves.toMatchObject({
+        row: { id: 90 },
+      });
+    }
     expect(downloadObject).toHaveBeenCalledTimes(2);
-    expect(downloadObject).toHaveBeenLastCalledWith('private/key');
+    expect(downloadObject).toHaveBeenLastCalledWith('private/key', {
+      signal: expect.anything(),
+    });
   });
 });

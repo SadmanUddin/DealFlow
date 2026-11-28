@@ -2,6 +2,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { getEnvironment } from '#config/env.js';
 
 beforeEach(() => {
+  vi.stubEnv('CLAMAV_HOST', 'scanner.test');
+  vi.stubEnv('ADMIN_MFA_REQUIRED', 'true');
+  vi.stubEnv('ADMIN_MFA_ENCRYPTION_KEY', '12'.repeat(32));
   vi.stubEnv('NODE_ENV', 'production');
   vi.stubEnv('DATABASE_URL', 'postgresql://test:test@127.0.0.1:1/test');
   vi.stubEnv('CORS_ORIGINS', 'https://dealflow.example.test');

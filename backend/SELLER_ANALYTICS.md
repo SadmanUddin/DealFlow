@@ -2,13 +2,13 @@
 
 ## Counting rules
 
-| Metric | Source and date |
-| --- | --- |
-| Listing views | One eligible visit per verified account, public listing, and UTC day from the date tracking is enabled. |
-| Inquiries received | Buyer conversations, grouped by creation date. |
-| Offers received | Buyer-authored offers and counteroffers, grouped by creation date. |
-| Accepted offers | Accepted buyer offers and seller counteroffers, grouped by response date. An acceptance remains a historical event if the deal later falls through. |
-| Completed acquisitions | Deals with a recorded closing timestamp after both parties confirmed. |
+| Metric                      | Source and date                                                                                                                                                                                            |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Listing views               | One eligible visit per verified account, public listing, and UTC day from the date tracking is enabled.                                                                                                    |
+| Inquiries received          | Buyer conversations, grouped by creation date.                                                                                                                                                             |
+| Offers received             | Buyer-authored offers and counteroffers, grouped by creation date.                                                                                                                                         |
+| Accepted offers             | Accepted buyer offers and seller counteroffers, grouped by response date. An acceptance remains a historical event if the deal later falls through.                                                        |
+| Completed acquisitions      | Deals with a recorded closing timestamp after both parties confirmed.                                                                                                                                      |
 | Buyer-offer acceptance rate | Buyer offers created in the selected period and accepted as of the query, divided by all buyer offers created in that period. A zero denominator returns N/A. Pending offers can change this result later. |
 
 Fixed ranges include the current, partial UTC day and the preceding 6, 29, or 89 calendar days. All time uses UTC months. The first traffic day and month may be partial. Charts show gaps before view tracking, and engagement can use earlier records. The activity funnel counts independent events. It cannot establish that one buyer moved through all stages.
