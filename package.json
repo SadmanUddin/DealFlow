@@ -2,7 +2,7 @@
   "name": "dealflow-workspace",
   "private": true,
   "scripts": {
-    "dev": "concurrently --kill-others --names BACKEND,FRONTEND --prefix-colors cyan,magenta \"npm --prefix backend run dev\" \"npm --prefix frontend run dev\"",
+    "dev": "concurrently --kill-others --names BACKEND,FRONTEND,WORKER --prefix-colors cyan,magenta,yellow \"npm --prefix backend run dev\" \"npm --prefix frontend run dev\" \"npm --prefix backend run worker\"",
     "perf:seed": "node backend/scripts/performance/run.js seed",
     "perf:smoke": "node backend/scripts/performance/run.js smoke",
     "perf:baseline": "node backend/scripts/performance/run.js baseline",

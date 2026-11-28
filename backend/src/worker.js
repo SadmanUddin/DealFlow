@@ -8,7 +8,8 @@ import { clearExpiredListingViewKeys } from '#services/listing-view.service.js';
 const environment = getEnvironment();
 const shutdown = new globalThis.AbortController();
 for (const signal of ['SIGINT', 'SIGTERM']) {
-  process.once(signal, () => {
+  process.on(signal, () => {
+    if (shutdown.signal.aborted) return;
     shutdown.abort();
     logger.info('Outbox worker shutdown requested', { signal });
   });
