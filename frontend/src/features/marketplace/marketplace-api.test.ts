@@ -1,5 +1,6 @@
 import { AxiosError, type AxiosAdapter } from "axios";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import dockerfile from "../../../dockerfile?raw";
 import { toApiError } from "@/lib/api-error";
 import { apiClient } from "@/lib/api-client";
 import {
@@ -15,6 +16,7 @@ const listing = {
   description: "A public listing description with enough context.",
   industry: "Services",
   location: "Antwerp",
+  imageUrl: "/api/listings/4/image?v=1795281600000",
   askingPrice: "250000.00",
   annualRevenue: "410000.00",
   ebitda: null,
@@ -38,6 +40,28 @@ afterEach(() => {
 });
 
 describe("marketplace API boundary", () => {
+  it("uses the same-origin proxy for listing requests with the Docker build default", async () => {
+    const dockerApiBase = /^ARG VITE_API_BASE_URL=(.*)$/m.exec(dockerfile)?.[1];
+    expect(dockerApiBase).toBeDefined();
+
+    vi.stubEnv("VITE_API_BASE_URL", dockerApiBase);
+    vi.resetModules();
+    try {
+      const { apiClient: dockerApiClient } = await import("@/lib/api-client");
+      expect(dockerApiClient.getUri({ url: "/listings" })).toBe(
+        "/api/listings",
+      );
+
+      const { listingImageSrc } = await import("./listing-image-url");
+      expect(listingImageSrc(listing.imageUrl)).toBe(
+        window.location.origin + listing.imageUrl,
+      );
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
+  });
+
   it("round-trips all supported financial range filters in the URL", () => {
     const filters = parseMarketplaceFilters(
       "?q=cafe&minPrice=100000&maxPrice=900000&minRevenue=250000&maxRevenue=1000000&minEbitda=50000&maxEbitda=200000&page=3&sort=price_asc",
@@ -89,6 +113,7 @@ describe("marketplace API boundary", () => {
     });
     expect(requestParams).not.toHaveProperty("minPrice");
     expect(result.pagination).toEqual(page.pagination);
+    expect(result.listings[0].imageUrl).toBe(listing.imageUrl);
     expect(result.listings[0]).not.toHaveProperty("sellerId");
     expect(result.listings[0]).not.toHaveProperty("sellerEmail");
     expect(result.listings[0].status).toBe("published");
