@@ -1,13 +1,19 @@
 services:
   clamav:
-    image: clamav/clamav:1.4
+    build:
+      context: ./clamav
+      dockerfile: Dockerfile
+    image: dealflow-clamav:1.4
     platform: linux/amd64
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=256m,mode=0700,uid=100,gid=101
     ports:
       - "127.0.0.1:3310:3310"
-    environment:
-      CLAMD_CONF_AlertExceedsMax: "yes"
-      CLAMD_CONF_AlertEncrypted: "yes"
-      CLAMD_CONF_StreamMaxLength: "11M"
     volumes:
       - clamav-signatures:/var/lib/clamav
     # Match the ClamAV budget in compose.yml.

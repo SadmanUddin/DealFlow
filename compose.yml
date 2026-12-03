@@ -10,6 +10,13 @@ services:
       CLAMAV_HOST: clamav
     ports:
       - "127.0.0.1:3000:3000"
+    networks:
+      - web
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     cpus: 2.5
     mem_limit: 768m
     pids_limit: 64
@@ -24,11 +31,19 @@ services:
   dealflow-worker:
     image: dealflow-backend:1.0.0
     pull_policy: never
-    command: ["node", "src/worker.js"]
+    command: ["/usr/local/bin/node", "src/worker.js"]
     env_file:
       - ./backend/.env
     environment:
       CLAMAV_HOST: clamav
+    networks:
+      - worker-egress
+      - scan
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     depends_on:
       clamav:
         condition: service_healthy
@@ -46,7 +61,18 @@ services:
         VITE_LISTING_VIEW_TRACKING: "false"
     image: dealflow-frontend:1.0.0
     ports:
-      - "127.0.0.1:8080:80"
+      - "127.0.0.1:8080:8080"
+    networks:
+      - web
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=1m,mode=0700,uid=101,gid=101
+    volumes:
+      - nginx-buffer:/var/cache/nginx
     depends_on:
       dealflow-backend:
         condition: service_healthy
@@ -56,12 +82,21 @@ services:
     pids_limit: 64
     restart: unless-stopped
   clamav:
-    image: clamav/clamav:1.4
+    build:
+      context: ./clamav
+      dockerfile: Dockerfile
+    image: dealflow-clamav:1.4
     platform: linux/amd64
-    environment:
-      CLAMD_CONF_AlertExceedsMax: "yes"
-      CLAMD_CONF_AlertEncrypted: "yes"
-      CLAMD_CONF_StreamMaxLength: "11M"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=256m,mode=0700,uid=100,gid=101
+    networks:
+      - scanner-egress
+      - scan
     volumes:
       - clamav-signatures:/var/lib/clamav
     # Concurrent signature reloads temporarily retain two scan engines.
@@ -70,5 +105,12 @@ services:
     mem_reservation: 1152m
     pids_limit: 64
     restart: unless-stopped
+networks:
+  web:
+  worker-egress:
+  scanner-egress:
+  scan:
+    internal: true
 volumes:
+  nginx-buffer:
   clamav-signatures:
