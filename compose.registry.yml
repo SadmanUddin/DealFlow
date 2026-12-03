@@ -1,0 +1,19 @@
+services:
+  dealflow-backend:
+    build: !reset null
+    image: ghcr.io/sadmanuddin/dealflow-backend:1.1.0@sha256:184f939978b6d612870c766b0dcf3df957055691a28983f3d4918faf1f4e285f
+    pull_policy: always
+
+  dealflow-worker:
+    image: ghcr.io/sadmanuddin/dealflow-backend:1.1.0@sha256:184f939978b6d612870c766b0dcf3df957055691a28983f3d4918faf1f4e285f
+    pull_policy: always
+
+  dealflow-frontend:
+    build: !reset null
+    image: ghcr.io/sadmanuddin/dealflow-frontend:1.1.0@sha256:77e3b39672b9b3cb96514123bbc9ee62ea18a33894a2317bb613c68c00dade49
+    pull_policy: always
+
+  clamav:
+    build: !reset null
+    image: ghcr.io/sadmanuddin/dealflow-clamav:1.4@sha256:6015d501ef66cd22b1a7fd1176591c0a4b86b14605776b30ac7beec14a30fadb
+    pull_policy: always
