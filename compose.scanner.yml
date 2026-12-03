@@ -10,6 +10,11 @@ services:
       CLAMD_CONF_StreamMaxLength: "11M"
     volumes:
       - clamav-signatures:/var/lib/clamav
+    # Match the ClamAV budget in compose.yml.
+    cpus: 2.0
+    mem_limit: 2560m
+    mem_reservation: 1152m
+    pids_limit: 64
     restart: unless-stopped
 volumes:
   clamav-signatures:

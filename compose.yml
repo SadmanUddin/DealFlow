@@ -10,6 +10,9 @@ services:
       CLAMAV_HOST: clamav
     ports:
       - "127.0.0.1:3000:3000"
+    cpus: 2.5
+    mem_limit: 768m
+    pids_limit: 64
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
@@ -29,6 +32,9 @@ services:
     depends_on:
       clamav:
         condition: service_healthy
+    cpus: 1.0
+    mem_limit: 320m
+    pids_limit: 64
     stop_grace_period: 60s
     restart: unless-stopped
   dealflow-frontend:
@@ -44,6 +50,10 @@ services:
     depends_on:
       dealflow-backend:
         condition: service_healthy
+    cpus: 0.5
+    # Leave writeback headroom for concurrent disk-buffered uploads.
+    mem_limit: 128m
+    pids_limit: 64
     restart: unless-stopped
   clamav:
     image: clamav/clamav:1.4
@@ -54,6 +64,11 @@ services:
       CLAMD_CONF_StreamMaxLength: "11M"
     volumes:
       - clamav-signatures:/var/lib/clamav
+    # Concurrent signature reloads temporarily retain two scan engines.
+    cpus: 2.0
+    mem_limit: 2560m
+    mem_reservation: 1152m
+    pids_limit: 64
     restart: unless-stopped
 volumes:
   clamav-signatures:
