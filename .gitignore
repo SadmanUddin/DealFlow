@@ -13,3 +13,7 @@ backend/docs
 logs/
 *.log
 *.log.*
+
+/signing/
+
+*.key
