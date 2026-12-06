@@ -1,0 +1,45 @@
+services:
+  dealflow-backend:
+    env_file: !override [./scripts/ci/smoke.env]
+    environment:
+      NODE_OPTIONS: --import=/app/ci/neon-endpoint.mjs
+    ports: !reset []
+    volumes:
+      - ./scripts/ci/neon-endpoint.mjs:/app/ci/neon-endpoint.mjs:ro
+    networks: !override [web]
+    depends_on:
+      db-stub:
+        condition: service_healthy
+  dealflow-worker:
+    env_file: !override [./scripts/ci/smoke.env]
+    environment:
+      NODE_OPTIONS: --import=/app/ci/neon-endpoint.mjs
+    volumes:
+      - ./scripts/ci/neon-endpoint.mjs:/app/ci/neon-endpoint.mjs:ro
+    networks: !override [web, scan]
+    depends_on:
+      db-stub:
+        condition: service_healthy
+  dealflow-frontend:
+    ports: !reset []
+  db-stub:
+    image: ${SMOKE_BACKEND_IMAGE:?Set SMOKE_BACKEND_IMAGE}
+    command: ["/usr/local/bin/node", "/app/ci/neon-stub.mjs"]
+    volumes:
+      - ./scripts/ci/neon-stub.mjs:/app/ci/neon-stub.mjs:ro
+    networks: [web]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    cpus: 0.5
+    mem_limit: 128m
+    pids_limit: 32
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8081/status').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 3s
+      timeout: 5s
+      retries: 15
+      start_period: 15s
+networks:
+  web:
+    internal: true

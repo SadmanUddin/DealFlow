@@ -1,0 +1,104 @@
+name: DealFlow Container CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: container-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  source:
+    name: Source and infrastructure security
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Validate Compose configurations
+        run: |
+          docker compose -f compose.yml config --no-env-resolution --format json |
+            jq -e -f scripts/ci/compose-policy.jq
+          export DEALFLOW_BACKEND_IMAGE=ghcr.io/sadmanuddin/dealflow-backend@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          export DEALFLOW_FRONTEND_IMAGE=${DEALFLOW_BACKEND_IMAGE/dealflow-backend/dealflow-frontend}
+          export DEALFLOW_CLAMAV_IMAGE=${DEALFLOW_BACKEND_IMAGE/dealflow-backend/dealflow-clamav}
+          docker compose -f compose.yml -f compose.registry.yml config --no-env-resolution --format json |
+            jq -e -f scripts/ci/compose-policy.jq
+          docker compose -f compose.scanner.yml config --quiet
+      - name: Install Trivy
+        run: scripts/ci/install-trivy.sh
+      - name: Scan tracked source, lockfiles, and Dockerfiles
+        run: scripts/ci/source-scan.sh "$RUNNER_TEMP/source-security/trivy.json"
+      - name: Enforce security policy
+        run: scripts/ci/security-gate.sh "$RUNNER_TEMP/source-security/trivy.json"
+      - name: Retain scan reports
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: source-security-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/source-security/
+          retention-days: 30
+
+  sarif:
+    name: Publish source SARIF
+    needs: source
+    if: always() && !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.CODE_SCANNING_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: source-security-${{ github.run_attempt }}
+          path: reports
+      - uses: github/codeql-action/upload-sarif@89a39a4e59826350b863aa6b6252a07ad50cf83e # v4.32.4
+        with:
+          sarif_file: reports/trivy.sarif
+          category: trivy-source
+
+  containers:
+    name: Container build and smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: crazy-max/ghaction-github-runtime@04d248b84655b509d8c44dc1d6f990c879747487 # v4.0.0
+      - uses: docker/setup-buildx-action@4d04d5d9486b7bd6fa91e7baf45bbb4f8b9deedd # v4.0.0
+        with:
+          driver-opts: image=moby/buildkit@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
+      - name: Build container images
+        run: |
+          for image in backend frontend clamav; do
+            scripts/ci/build-image.sh "$image" linux/amd64 "dealflow-ci-$image:amd64" local
+          done
+      - name: Exercise isolated stack
+        run: scripts/ci/smoke.sh dealflow-ci-backend:amd64 dealflow-ci-frontend:amd64 dealflow-ci-clamav:amd64
+      - name: Install Trivy
+        if: success() || failure()
+        run: scripts/ci/install-trivy.sh
+      - name: Scan local images and enforce security policy
+        if: success() || failure()
+        run: |
+          for image in backend frontend clamav; do
+            scripts/ci/scan.sh "$RUNNER_TEMP/image-security/$image.json" image --image-src docker --scanners vuln,secret --image-config-scanners secret "dealflow-ci-$image:amd64"
+          done
+          scripts/ci/security-gate.sh "$RUNNER_TEMP"/image-security/*.json
+      - name: Retain scan reports
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: image-security-amd64-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/image-security/
+          retention-days: 30

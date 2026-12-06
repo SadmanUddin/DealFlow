@@ -1,56 +1,31 @@
 #!/usr/bin/env bash
-
 set -euo pipefail
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PUBLIC_KEY="$ROOT_DIR/security/cosign.pub"
 
-cd "$ROOT_DIR"
-if ! command -v cosign >/dev/null 2>&1; then
-    echo "Error: Cosign is not installed." >&2
-    exit 1
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+record=${1:?Usage: verify-images.sh RELEASE.json}
+for command in jq cosign; do
+  command -v "$command" >/dev/null || { echo "Required command missing: $command" >&2; exit 1; }
+done
+key="$root/security/cosign.pub"
+[[ -s $key && -r $key ]] || { echo "Trusted Cosign key unavailable" >&2; exit 1; }
+
+# Slurp and bind a single validated record so multiple JSON documents cannot pass.
+release=$(jq -ces 'if length == 1 then .[0] else error("Expected one release object") end' "$record")
+if ! jq -e -f "$root/scripts/release-record.jq" <<< "$release" >/dev/null; then
+  echo "Invalid release record or unpinned/unexpected image" >&2
+  exit 1
 fi
+version=$(jq -r '.version' <<< "$release")
+commit=$(jq -r '.commit' <<< "$release")
+run_id=$(jq -r '.run_id' <<< "$release")
 
-if ! docker compose version >/dev/null 2>&1; then
-    echo "Error: Docker Compose is not available." >&2
-    exit 1
-fi
-
-if [[ ! -r "$PUBLIC_KEY" ]]; then
-    echo "Error: Public key is missing or unreadable." >&2
-    exit 1
-fi
-
-echo "All prerequisites satisfied."
-
-IMAGES="$(docker compose -f compose.yml -f compose.registry.yml config --images | sort -u)"
-
-if [[ -z "$IMAGES" ]]; then
-    echo "Error: No container images found." >&2
-    exit 1
-fi
-
-echo "Images to verify:"
-echo "$IMAGES"
-while IFS= read -r IMAGE; do
-
-    if [[ ! "$IMAGE" =~ @sha256:[a-f0-9]{64}$ ]]; then
-        echo "Error: Image is not pinned to a SHA256 digest: $IMAGE" >&2
-        exit 1
-    fi
-
-    echo "Digest check passed: $IMAGE"
-    echo "Verifying signature: $IMAGE"
-
-    if ! cosign verify \
-        --key "$PUBLIC_KEY" \
-        --insecure-ignore-tlog=true \
-        "$IMAGE" > /dev/null; then
-
-        echo "Error: Signature verification failed: $IMAGE" >&2
-        exit 1
-    fi
-
-    echo "Signature verified successfully."
-
-done <<< "$IMAGES"
-echo "All container images verified successfully."
+for service in backend frontend clamav; do
+  image=$(jq -r --arg service "$service" '.images[$service]' <<< "$release")
+  echo "Verifying $image"
+  # Key verification and digest/annotation claims are mandatory. Rekor was
+  # intentionally excluded from the private signing trust model.
+  cosign verify --key "$key" --insecure-ignore-tlog=true \
+    -a "image-role=$service" \
+    -a "release-version=$version" -a "source-revision=$commit" -a "release-run-id=$run_id" \
+    "$image" >/dev/null
+done

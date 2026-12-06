@@ -1,0 +1,97 @@
+name: DealFlow Deployment Preparation
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_run_id:
+        description: Run ID of a successful DealFlow Release
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dealflow-production
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Approve and verify production handoff
+    environment:
+      name: production
+      deployment: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      packages: read
+    steps:
+      - name: Require protected main and environment configuration
+        env:
+          ENABLED: ${{ vars.DEPLOY_PREPARATION_ENABLED }}
+          RELEASE_RUN: ${{ inputs.release_run_id }}
+        run: |
+          [[ $GITHUB_REF == refs/heads/main && $GITHUB_REF_PROTECTED == true && $ENABLED == true ]]
+          [[ $RELEASE_RUN =~ ^[1-9][0-9]{0,19}$ ]]
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Check that the environment requires independent approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/ci/check-environment.sh production
+      - uses: sigstore/cosign-installer@ba7bc0a3fef59531c69a25acd34668d6d3fe6f22 # v4.1.0
+        with:
+          cosign-release: v3.1.6
+      - name: Resolve successful release run
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_RUN: ${{ inputs.release_run_id }}
+        run: |
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RELEASE_RUN")
+          jq -e --arg id "$RELEASE_RUN" --arg repo "$GITHUB_REPOSITORY" '
+            (.id | tostring) == $id and
+            .path == ".github/workflows/release.yml" and .head_branch == "main" and
+            .head_repository.full_name == $repo and
+            .event == "workflow_dispatch" and .status == "completed" and .conclusion == "success"
+          ' <<< "$run" >/dev/null
+          attempt=$(jq -er '.run_attempt | select(type == "number" and . > 0) | tostring' <<< "$run")
+          commit=$(jq -er '.head_sha | select(test("^[a-f0-9]{40}$"))' <<< "$run")
+          printf 'attempt=%s\ncommit=%s\n' "$attempt" "$commit" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.release_run_id }}
+          name: approved-release-${{ steps.release.outputs.attempt }}
+          path: ${{ runner.temp }}/handoff
+      - name: Verify release signatures
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_RUN: ${{ inputs.release_run_id }}
+          COMMIT: ${{ steps.release.outputs.commit }}
+        run: |
+          record="$RUNNER_TEMP/handoff/release.json"
+          jq -e --arg id "$RELEASE_RUN" --arg commit "$COMMIT" '.run_id == $id and .commit == $commit' "$record" >/dev/null
+          export DOCKER_CONFIG
+          DOCKER_CONFIG=$(mktemp -d)
+          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          unset GH_TOKEN
+          scripts/verify-images.sh "$record"
+          {
+            echo '### Production handoff verified'
+            echo "Source commit: $COMMIT"
+            echo "Release run: $RELEASE_RUN"
+            echo 'Download the production handoff artifact and follow the host deployment runbook.'
+            echo 'This job prepared the handoff. No target host was contacted.'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Retain verified deployment handoff
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: production-handoff-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/handoff/release.json
+          if-no-files-found: error
+          retention-days: 30

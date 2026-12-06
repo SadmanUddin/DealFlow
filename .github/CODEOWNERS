@@ -1,0 +1,16 @@
+# The repository owner is the only established maintainer. Replace or supplement
+# this account with a review team once it has explicit repository write access.
+/.github/ @SadmanUddin
+/scripts/ @SadmanUddin
+/security/ @SadmanUddin
+/compose*.yml @SadmanUddin
+/backend/Dockerfile @SadmanUddin
+/frontend/dockerfile @SadmanUddin
+/frontend/nginx.conf @SadmanUddin
+/clamav/ @SadmanUddin
+/backend/drizzle/ @SadmanUddin
+/docs/CICD_IMPLEMENTATION_REPORT.md @SadmanUddin
+**/.dockerignore @SadmanUddin
+**/package.json @SadmanUddin
+**/package-lock.json @SadmanUddin
+/.gitignore @SadmanUddin

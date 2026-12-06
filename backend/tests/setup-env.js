@@ -8,3 +8,4 @@ process.env.JWT_SECRET = 'dealflow-vitest-only-secret-never-use-outside-tests';
 process.env.ARCJET_KEY = 'ajkey_test_dummy_not_a_real_credential';
 process.env.DOCUMENT_STORAGE_DRIVER = 'mock';
 process.env.EMAIL_PROVIDER = 'mock';
+process.env.FRONTEND_URL = 'http://localhost:5173';

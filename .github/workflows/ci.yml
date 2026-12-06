@@ -2,6 +2,8 @@ name: DealFlow CI
 
 on:
   push:
+    branches: [main]
+  workflow_call:
   pull_request:
     branches:
       - main
@@ -10,21 +12,30 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: app-ci-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
   cancel-in-progress: true
 
 jobs:
   backend:
     name: Backend CI
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CI: "true"
+      NODE_ENV: test
+      DATABASE_URL: postgresql://test:test@127.0.0.1:1/dealflow_test
+      TEST_DATABASE_URL: postgresql://test:test@127.0.0.1:1/dealflow_test
+      EMAIL_PROVIDER: mock
+      DOCUMENT_STORAGE_DRIVER: mock
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
 
       - name: Set up Node.js 24
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
         with:
           node-version: 24
           cache: npm
@@ -46,17 +57,34 @@ jobs:
         working-directory: backend
         run: npm test -- --pool=threads --maxWorkers=1
 
+      - name: Audit backend dependencies
+        if: success() || failure()
+        working-directory: backend
+        run: npm audit --audit-level=high --json > "$RUNNER_TEMP/npm-audit-backend.json"
+
+      - name: Retain audit report
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: npm-audit-backend-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/npm-audit-backend.json
+          retention-days: 30
+
   frontend:
     name: Frontend CI
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CI: "true"
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
 
       - name: Set up Node.js 24
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
         with:
           node-version: 24
           cache: npm
@@ -85,3 +113,16 @@ jobs:
       - name: Build frontend for production
         working-directory: frontend
         run: npm run build
+
+      - name: Audit frontend dependencies
+        if: success() || failure()
+        working-directory: frontend
+        run: npm audit --audit-level=high --json > "$RUNNER_TEMP/npm-audit-frontend.json"
+
+      - name: Retain audit report
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: npm-audit-frontend-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/npm-audit-frontend.json
+          retention-days: 30
