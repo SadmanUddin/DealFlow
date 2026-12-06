@@ -1,5 +1,3 @@
-# The repository owner is the only established maintainer. Replace or supplement
-# this account with a review team once it has explicit repository write access.
 /.github/ @SadmanUddin
 /scripts/ @SadmanUddin
 /security/ @SadmanUddin

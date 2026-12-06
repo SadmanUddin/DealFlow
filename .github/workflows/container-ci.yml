@@ -23,7 +23,11 @@ jobs:
         with:
           persist-credentials: false
       - name: Validate Compose configurations
+        shell: bash
         run: |
+          # Compose may require service env files to exist even without resolving them.
+          (set -o noclobber; cat scripts/ci/smoke.env > backend/.env)
+          trap 'rm -f backend/.env' EXIT
           docker compose -f compose.yml config --no-env-resolution --format json |
             jq -e -f scripts/ci/compose-policy.jq
           export DEALFLOW_BACKEND_IMAGE=ghcr.io/sadmanuddin/dealflow-backend@sha256:0000000000000000000000000000000000000000000000000000000000000000
