@@ -40,7 +40,7 @@ jobs:
         run: scripts/ci/security-gate.sh "$RUNNER_TEMP/source-security/trivy.json"
       - name: Retain scan reports
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: source-security-${{ github.run_attempt }}
           path: ${{ runner.temp }}/source-security/
@@ -97,7 +97,7 @@ jobs:
           scripts/ci/security-gate.sh "$RUNNER_TEMP"/image-security/*.json
       - name: Retain scan reports
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: image-security-amd64-${{ github.run_attempt }}
           path: ${{ runner.temp }}/image-security/

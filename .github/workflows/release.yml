@@ -42,7 +42,7 @@ jobs:
       - run: scripts/ci/source-scan.sh "$RUNNER_TEMP/source-security/trivy.json"
       - run: scripts/ci/security-gate.sh "$RUNNER_TEMP/source-security/trivy.json"
       - if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: source-security-${{ github.run_attempt }}
           path: ${{ runner.temp }}/source-security/
@@ -108,7 +108,7 @@ jobs:
           scripts/ci/scan-candidate.sh "$IMAGE" "$digest" "$RUNNER_TEMP/candidate"
       - name: Retain scan, SBOM, and digest evidence
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: candidate-${{ matrix.image }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/candidate/
@@ -199,7 +199,7 @@ jobs:
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           unset GHCR_TOKEN
           scripts/ci/promote-release.sh "$RUNNER_TEMP/release.json"
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: approved-release-${{ github.run_attempt }}
           path: ${{ runner.temp }}/release.json
