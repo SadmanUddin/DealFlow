@@ -38,9 +38,10 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
-      - name: Check that the environment requires independent approval
+      - name: Check production environment protection
         env:
           GH_TOKEN: ${{ github.token }}
+          ENVIRONMENT_APPROVAL_MODE: ${{ vars.ENVIRONMENT_APPROVAL_MODE }}
         run: scripts/ci/check-environment.sh production
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
