@@ -28,6 +28,6 @@
     "perf:k6:soak": "node backend/scripts/performance/k6/launcher.js soak"
   },
   "devDependencies": {
-    "concurrently": "^10.0.7"
+    "concurrently": "^10.1.0"
   }
 }
