@@ -19,8 +19,9 @@ require_tools() {
 }
 fetch() {
   local url=$1 checksum=$2 destination=$3
-  curl -fsSL --retry 3 "$url" -o "$destination" && [[ $(sha256 "$destination") == "$checksum" ]] ||
+  if ! curl -fsSL --retry 3 "$url" -o "$destination" || [[ $(sha256 "$destination") != "$checksum" ]]; then
     fail "Could not authenticate pinned bootstrap manifest"
+  fi
 }
 case "${1:-}" in
   prerequisites) require_tools ;;
