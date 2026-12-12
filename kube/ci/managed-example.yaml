@@ -1,0 +1,18 @@
+# Synthetic values used only for offline rendering.
+imagePullSecret: dealflow-ghcr
+config:
+  origin: https://dealflow.example.test
+  trustedProxyCidrs: [10.244.0.0/16]
+  emailFrom: notifications@example.test
+  r2Bucket: dealflow-ci-fixture
+ingress:
+  host: dealflow.example.test
+  className: dealflow-traefik
+  tlsSecret: example-tls
+  controllerNamespace: ingress-system
+  controllerInstance: traefik
+scanner:
+  storageClass: example-rwo
+migration:
+  expectedDatabase: dealflow_ci_fixture
+  expectedHost: direct-db.example.test

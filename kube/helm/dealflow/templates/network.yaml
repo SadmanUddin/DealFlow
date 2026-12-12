@@ -1,0 +1,135 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-default-deny
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-frontend
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "dealflow.selector" (dict "root" . "component" "frontend") | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - {{ include "dealflow.peer" (dict "root" . "component" "test") | nindent 10 | trimPrefix "\n          " }}
+        {{- if .Values.ingress.enabled }}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.ingress.controllerNamespace | quote }}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+              app.kubernetes.io/instance: {{ .Values.ingress.controllerInstance | quote }}
+        {{- end }}
+      ports:
+        - {protocol: TCP, port: 8080}
+  egress:
+    {{- include "dealflow.dnsRule" . | nindent 4 }}
+    - to:
+        - {{ include "dealflow.peer" (dict "root" . "component" "backend") | nindent 10 | trimPrefix "\n          " }}
+      ports:
+        - {protocol: TCP, port: 3000}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-backend
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "dealflow.selector" (dict "root" . "component" "backend") | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - {{ include "dealflow.peer" (dict "root" . "component" "frontend") | nindent 10 | trimPrefix "\n          " }}
+        - {{ include "dealflow.peer" (dict "root" . "component" "test") | nindent 10 | trimPrefix "\n          " }}
+      ports:
+        - {protocol: TCP, port: 3000}
+  egress:
+    {{- include "dealflow.dnsRule" . | nindent 4 }}
+    {{- if .Values.network.apiPublicHTTPS }}
+    {{- include "dealflow.publicRule" (dict "root" . "port" 443) | nindent 4 }}
+    {{- end }}
+    {{- if .Values.fixture.enabled }}
+    - to:
+        - podSelector:
+            matchLabels: {dealflow.io/fixture: adapter}
+      ports:
+        - {protocol: TCP, port: 8081}
+    {{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-worker
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "dealflow.selector" (dict "root" . "component" "worker") | nindent 6 }}
+  policyTypes: [Egress]
+  egress:
+    {{- include "dealflow.dnsRule" . | nindent 4 }}
+    {{- if .Values.scanner.enabled }}
+    - to:
+        - {{ include "dealflow.peer" (dict "root" . "component" "clamav") | nindent 10 | trimPrefix "\n          " }}
+      ports:
+        - {protocol: TCP, port: 3310}
+    {{- end }}
+    {{- if .Values.network.workerPublicHTTPS }}
+    {{- include "dealflow.publicRule" (dict "root" . "port" 443) | nindent 4 }}
+    {{- end }}
+    {{- if .Values.fixture.enabled }}
+    - to:
+        - podSelector:
+            matchLabels: {dealflow.io/fixture: adapter}
+      ports:
+        - {protocol: TCP, port: 8081}
+    {{- end }}
+{{- if .Values.scanner.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-clamav
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "dealflow.selector" (dict "root" . "component" "clamav") | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - {{ include "dealflow.peer" (dict "root" . "component" "worker") | nindent 10 | trimPrefix "\n          " }}
+      ports:
+        - {protocol: TCP, port: 3310}
+  {{- if .Values.network.scannerPublicHTTPS }}
+  egress:
+    {{- include "dealflow.dnsRule" . | nindent 4 }}
+    {{- include "dealflow.publicRule" (dict "root" . "port" 443) | nindent 4 }}
+  {{- end }}
+{{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-test
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "dealflow.selector" (dict "root" . "component" "test") | nindent 6 }}
+  policyTypes: [Egress]
+  egress:
+    {{- include "dealflow.dnsRule" . | nindent 4 }}
+    - to:
+        - {{ include "dealflow.peer" (dict "root" . "component" "frontend") | nindent 10 | trimPrefix "\n          " }}
+      ports:
+        - {protocol: TCP, port: 8080}
+    - to:
+        - {{ include "dealflow.peer" (dict "root" . "component" "backend") | nindent 10 | trimPrefix "\n          " }}
+      ports:
+        - {protocol: TCP, port: 3000}

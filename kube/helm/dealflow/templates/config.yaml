@@ -1,0 +1,37 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-config
+  labels:
+    {{- include "dealflow.labels" (dict "root" . "component" "config") | nindent 4 }}
+data:
+  NODE_ENV: {{ ternary "development" "production" (eq .Values.environment "local") | quote }}
+  PORT: "3000"
+  CORS_ORIGINS: {{ .Values.config.origin | quote }}
+  FRONTEND_URL: {{ .Values.config.origin | quote }}
+  ARCJET_TRUSTED_PROXIES: {{ join "," .Values.config.trustedProxyCidrs | quote }}
+  ADMIN_MFA_REQUIRED: {{ .Values.config.adminMfa | quote }}
+  CLAMAV_HOST: {{ printf "%s-clamav" .Release.Name | quote }}
+  CLAMAV_PORT: "3310"
+  DOCUMENT_STORAGE_DRIVER: {{ .Values.config.documentStorage | quote }}
+  EMAIL_PROVIDER: {{ .Values.config.emailProvider | quote }}
+  EMAIL_FROM: {{ .Values.config.emailFrom | quote }}
+  OUTBOX_BATCH_SIZE: {{ .Values.config.outboxBatchSize | quote }}
+  {{- with .Values.config.r2Bucket }}
+  R2_BUCKET_NAME: {{ . | quote }}
+  {{- end }}
+  {{- with .Values.config.r2Endpoint }}
+  R2_ENDPOINT: {{ . | quote }}
+  {{- end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-runtime
+  labels:
+    {{- include "dealflow.labels" (dict "root" . "component" "runtime") | nindent 4 }}
+data:
+  nginx.conf: |
+    {{- tpl (.Files.Get "files/nginx.conf") . | nindent 4 }}
+  worker-health.mjs: |
+    {{- .Files.Get "files/worker-health.mjs" | nindent 4 }}

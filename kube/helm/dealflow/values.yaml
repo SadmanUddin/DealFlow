@@ -1,0 +1,73 @@
+environment: local
+release: {}
+imagePullSecret: ""
+secretName: dealflow-runtime
+config:
+  origin: http://dealflow.test:8080
+  trustedProxyCidrs: [10.244.0.0/16]
+  emailFrom: notifications@example.com
+  r2Bucket: ""
+  r2Endpoint: ""
+  documentStorage: mock
+  emailProvider: mock
+  adminMfa: false
+  outboxBatchSize: 4
+ingress:
+  enabled: true
+  className: dealflow-traefik
+  host: dealflow.test
+  tlsSecret: ""
+  controllerNamespace: dealflow-ingress
+  controllerInstance: dealflow-ingress-dealflow-ingress
+network:
+  dnsNamespace: kube-system
+  dnsApp: kube-dns
+  apiPublicHTTPS: false
+  workerPublicHTTPS: false
+  scannerPublicHTTPS: false
+  additionalDenyCIDRs: []
+frontend:
+  replicas: 1
+  pdb: false
+  resources:
+    requests: {cpu: 50m, memory: 32Mi, ephemeral-storage: 64Mi}
+    limits: {cpu: 500m, memory: 128Mi, ephemeral-storage: 512Mi}
+backend:
+  replicas: 1
+  pdb: false
+  hpa:
+    enabled: false
+    min: 2
+    max: 4
+    cpu: 65
+  resources:
+    requests: {cpu: 150m, memory: 192Mi, ephemeral-storage: 16Mi}
+    limits: {cpu: "1", memory: 640Mi, ephemeral-storage: 64Mi}
+worker:
+  resources:
+    requests: {cpu: 100m, memory: 128Mi, ephemeral-storage: 16Mi}
+    limits: {cpu: "1", memory: 320Mi, ephemeral-storage: 64Mi}
+scanner:
+  emulatedImage: ""
+  enabled: true
+  updates: false
+  storage: 1Gi
+  storageClass: ""
+  resources:
+    requests: {cpu: 250m, memory: 1152Mi, ephemeral-storage: 32Mi}
+    limits: {cpu: "2", memory: 2560Mi, ephemeral-storage: 256Mi}
+  updaterResources:
+    requests: {cpu: 50m, memory: 192Mi, ephemeral-storage: 16Mi}
+    limits: {cpu: "1", memory: 1536Mi, ephemeral-storage: 128Mi}
+# Only the disposable cluster harness enables fixture networking and preload.
+fixture:
+  enabled: false
+  preloadChecksum: ""
+migration:
+  enabled: false
+  sql: ""
+  bundleSha: ""
+  targetRevision: ""
+  secretName: dealflow-migration
+  expectedDatabase: ""
+  expectedHost: ""

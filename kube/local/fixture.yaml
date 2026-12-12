@@ -1,0 +1,182 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: dealflow-fixtures
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dealflow-postgres
+spec:
+  selector: {dealflow.io/fixture: postgres}
+  ports:
+    - {port: 5432, targetPort: 5432}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dealflow-postgres
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {dealflow.io/fixture: postgres}
+  template:
+    metadata:
+      labels: {dealflow.io/fixture: postgres}
+    spec:
+      serviceAccountName: dealflow-fixtures
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: postgres
+          image: dealflow-local/kube-postgres:dev
+          imagePullPolicy: Never
+          args: [postgres, -c, shared_buffers=64MB, -c, max_connections=35]
+          env:
+            - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+            - {name: POSTGRES_DB, value: dealflow_kube_test}
+            - {name: POSTGRES_USER, value: dealflow_fixture}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: dealflow-migration, key: PGPASSWORD}
+          startupProbe:
+            tcpSocket: {port: 5432}
+            periodSeconds: 2
+            failureThreshold: 40
+          readinessProbe:
+            tcpSocket: {port: 5432}
+          ports:
+            - {containerPort: 5432}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 100m, memory: 96Mi}
+            limits: {cpu: "1", memory: 384Mi}
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/postgresql/data}
+            - {name: socket, mountPath: /var/run/postgresql}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: data
+          emptyDir: {sizeLimit: 512Mi}
+        - name: socket
+          emptyDir: {sizeLimit: 4Mi}
+        - name: tmp
+          emptyDir: {sizeLimit: 32Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dealflow-fixture
+spec:
+  selector: {dealflow.io/fixture: adapter}
+  ports:
+    - {port: 8081, targetPort: 8081}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dealflow-fixture
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {dealflow.io/fixture: adapter}
+  template:
+    metadata:
+      labels: {dealflow.io/fixture: adapter}
+    spec:
+      serviceAccountName: dealflow-fixtures
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: fixture
+          image: dealflow-local/kube-fixture:dev
+          imagePullPolicy: Never
+          env:
+            - {name: PGHOST, value: dealflow-postgres}
+            - {name: PGDATABASE, value: dealflow_kube_test}
+            - {name: PGUSER, value: dealflow_fixture}
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef: {name: dealflow-migration, key: PGPASSWORD}
+          ports:
+            - {containerPort: 8081}
+          readinessProbe:
+            httpGet: {path: /health, port: 8081}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: "1", memory: 256Mi}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: dealflow-fixtures
+spec:
+  podSelector:
+    matchLabels: {dealflow.io/fixture: adapter}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - {key: app.kubernetes.io/component, operator: In, values: [backend, worker]}
+              - {key: app.kubernetes.io/instance, operator: In, values: [dealflow]}
+      ports:
+        - {protocol: TCP, port: 8081}
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: {dealflow.io/fixture: postgres}
+      ports:
+        - {protocol: TCP, port: 5432}
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kube-system}
+          podSelector:
+            matchLabels: {k8s-app: kube-dns}
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: dealflow-fixture-postgres
+spec:
+  podSelector:
+    matchLabels: {dealflow.io/fixture: postgres}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {dealflow.io/fixture: adapter}
+        - podSelector:
+            matchLabels: {app.kubernetes.io/component: migration, app.kubernetes.io/instance: dealflow}
+      ports:
+        - {protocol: TCP, port: 5432}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: dealflow-bootstrap-deny
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]

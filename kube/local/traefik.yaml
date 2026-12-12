@@ -1,0 +1,36 @@
+image:
+  registry: docker.io
+  repository: dealflow-local/kube-traefik
+  pullPolicy: Never
+versionOverride: v3.8.2
+ingressClass:
+  enabled: true
+  isDefaultClass: false
+  name: dealflow-traefik
+providers:
+  kubernetesCRD:
+    enabled: false
+  kubernetesIngress:
+    namespaces: [dealflow-test]
+    publishedService:
+      enabled: false
+ports:
+  web:
+    forwardedHeaders:
+      insecure: false
+    transport:
+      respondingTimeouts: {readTimeout: 125s, writeTimeout: 130s, idleTimeout: 60s}
+  websecure:
+    forwardedHeaders:
+      insecure: false
+    transport:
+      respondingTimeouts: {readTimeout: 125s, writeTimeout: 130s, idleTimeout: 60s}
+service:
+  spec:
+    type: ClusterIP
+log:
+  format: json
+  level: WARN
+resources:
+  requests: {cpu: 50m, memory: 64Mi}
+  limits: {cpu: 500m, memory: 192Mi}
