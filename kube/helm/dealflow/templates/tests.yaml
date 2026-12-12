@@ -1,0 +1,60 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Release.Name }}-test
+  labels:
+    {{- include "dealflow.labels" (dict "root" . "component" "test") | nindent 4 }}
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 100
+  template:
+    metadata:
+      labels:
+        {{- include "dealflow.labels" (dict "root" . "component" "test") | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      nodeSelector: {kubernetes.io/os: linux}
+      serviceAccountName: {{ .Release.Name }}-test
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- include "dealflow.pullSecret" . | nindent 6 }}
+      securityContext:
+        {{- include "dealflow.podSecurity" (dict "uid" 65532 "gid" 65532) | nindent 8 }}
+      containers:
+        - name: test
+          image: {{ .Values.release.images.backend | quote }}
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            {{- include "dealflow.security" . | nindent 12 }}
+          resources:
+            requests: {cpu: 25m, memory: 32Mi, ephemeral-storage: 8Mi}
+            limits: {cpu: 250m, memory: 96Mi, ephemeral-storage: 16Mi}
+          command: ["/usr/local/bin/node", "--input-type=module", "-e"]
+          args:
+            - |
+              import assert from 'node:assert/strict';
+              import { setTimeout as wait } from 'node:timers/promises';
+              const request = async (url) => {
+                const response = await fetch(url, { signal: AbortSignal.timeout(8000) });
+                assert.equal(response.status, 200);
+                return response;
+              };
+              const api = 'http://{{ .Release.Name }}-backend:3000';
+              const web = 'http://{{ .Release.Name }}-frontend:8080';
+              assert.equal((await (await request(api + '/health')).json()).status, 'OK');
+              for (let attempt = 0; ; attempt++) {
+                try {
+                  assert.equal((await (await request(api + '/ready')).json()).status, 'ready');
+                  break;
+                } catch (error) {
+                  if (attempt === 5) throw error;
+                  await wait(2000);
+                }
+              }
+              assert.match(await (await request(web + '/marketplace')).text(), /<html/i);
+              assert.match((await (await request(web + '/api')).json()).message, /api is running/i);
+              assert.ok(Array.isArray((await (await request(web + '/api/listings?limit=1')).json()).listings));
+              console.log('API health, database readiness, DNS, SPA, same-origin routing and marketplace schema passed');

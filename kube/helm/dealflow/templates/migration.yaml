@@ -1,0 +1,124 @@
+{{- if .Values.migration.enabled }}
+{{- $bundle := required "Supply the SQL from the verified release commit" .Values.migration.sql }}
+{{- $sha := sha256sum $bundle }}
+{{- if ne $sha .Values.migration.bundleSha }}
+  {{- fail "Migration bundle checksum mismatch" }}
+{{- end }}
+{{- $image := "cgr.dev/chainguard/postgres@sha256:86ee131e0e7951cb446029b7545ca044d2e5211779cb66e8f451f3ede8cdd6e5" }}
+{{- $target := required "Supply the migration target revision using the deployment verifier" .Values.migration.targetRevision }}
+{{- $jobRevision := list $sha $image $target .Values.migration.secretName .Values.migration.expectedHost .Values.migration.expectedDatabase .Values.release.commit | toJson | sha256sum }}
+{{- $name := printf "%s-db-%s" .Release.Name (trunc 16 $jobRevision) }}
+{{- $identity := dict "root" . "component" "migration" }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+immutable: true
+binaryData:
+  migrate.sql: {{ $bundle | b64enc | quote }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+spec:
+  podSelector:
+    matchLabels:
+      dealflow.io/migration: {{ $name }}
+  policyTypes: [Ingress, Egress]
+  egress:
+    {{- include "dealflow.dnsRule" . | nindent 4 }}
+    {{- if .Values.fixture.enabled }}
+    - to:
+        - podSelector:
+            matchLabels: {dealflow.io/fixture: postgres}
+      ports:
+        - {protocol: TCP, port: 5432}
+    {{- else }}
+    {{- include "dealflow.publicRule" (dict "root" . "port" 5432) | nindent 4 }}
+    {{- end }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "dealflow.labels" $identity | nindent 4 }}
+  annotations:
+    {{- include "dealflow.annotations" . | nindent 4 }}
+    dealflow.io/migration-sha256: {{ $sha | quote }}
+    dealflow.io/migration-target: {{ $target | quote }}
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 300
+  template:
+    metadata:
+      labels:
+        {{- include "dealflow.labels" $identity | nindent 8 }}
+        dealflow.io/migration: {{ $name }}
+    spec:
+      restartPolicy: Never
+      nodeSelector: {kubernetes.io/os: linux}
+      serviceAccountName: {{ $name }}
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        {{- include "dealflow.podSecurity" (dict "uid" 70 "gid" 70) | nindent 8 }}
+      containers:
+        - name: migrate
+          image: {{ $image | quote }}
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              set -- $(sha256sum /migration/migrate.sql)
+              test "$1" = "$BUNDLE_SHA"
+              {{- if .Values.fixture.enabled }}
+              test "$PGHOST" = dealflow-postgres && test "$PGDATABASE" = dealflow_kube_test
+              {{- else }}
+              case "$PGHOST" in *-pooler.*|*/*|*:*|*,*) echo 'A direct database hostname is required' >&2; exit 1;; esac
+              test "$PGDATABASE" = "$EXPECTED_DATABASE" && test "$PGHOST" = "$EXPECTED_HOST"
+              {{- end }}
+              if psql -X -q -v ON_ERROR_STOP=1 -f /migration/migrate.sql >/dev/null 2>&1; then
+                printf '%s\n' 'Migration transaction committed and ledger validated'
+              else
+                printf '%s\n' 'Migration failed. Check target access, advisory lock, ledger and reviewed SQL in an isolated copy.' >&2
+                exit 1
+              fi
+          securityContext:
+            {{- include "dealflow.security" . | nindent 12 }}
+          resources:
+            requests: {cpu: 50m, memory: 32Mi, ephemeral-storage: 8Mi}
+            limits: {cpu: 500m, memory: 128Mi, ephemeral-storage: 32Mi}
+          env:
+            - {name: BUNDLE_SHA, value: {{ $sha | quote }}}
+            - {name: PGPORT, value: "5432"}
+            - {name: PGCONNECT_TIMEOUT, value: "10"}
+            - {name: PGSSLMODE, value: {{ ternary "disable" "verify-full" .Values.fixture.enabled | quote }}}
+            - {name: PGSSLROOTCERT, value: /etc/ssl/certs/ca-certificates.crt}
+            {{- range $key := list "PGHOST" "PGDATABASE" "PGUSER" "PGPASSWORD" }}
+            - name: {{ $key }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.migration.secretName | quote }}
+                  key: {{ $key }}
+            {{- end }}
+            {{- if not .Values.fixture.enabled }}
+            - name: EXPECTED_HOST
+              value: {{ required "Set migration.expectedHost to the reviewed staging target hostname" .Values.migration.expectedHost | quote }}
+            - name: EXPECTED_DATABASE
+              value: {{ required "Set migration.expectedDatabase to the reviewed staging target name" .Values.migration.expectedDatabase | quote }}
+            {{- end }}
+          volumeMounts:
+            - {name: migration, mountPath: /migration, readOnly: true}
+      volumes:
+        - name: migration
+          configMap:
+            name: {{ $name }}
+{{- end }}

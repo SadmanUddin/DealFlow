@@ -1,0 +1,7 @@
+imagePullSecret: dealflow-ghcr
+fixture:
+  enabled: true
+config:
+  documentStorage: r2
+  r2Bucket: dealflow_isolated
+  r2Endpoint: http://dealflow-fixture:8081

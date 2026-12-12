@@ -1,0 +1,27 @@
+environment: production
+config:
+  origin: ""
+  trustedProxyCidrs: []
+  emailFrom: ""
+  documentStorage: r2
+  emailProvider: resend
+  adminMfa: true
+ingress:
+  host: ""
+  className: ""
+  controllerNamespace: ""
+  controllerInstance: ""
+network:
+  apiPublicHTTPS: true
+  workerPublicHTTPS: true
+  scannerPublicHTTPS: true
+frontend:
+  replicas: 2
+  pdb: true
+backend:
+  replicas: 2
+  pdb: true
+  hpa:
+    enabled: true
+scanner:
+  updates: true

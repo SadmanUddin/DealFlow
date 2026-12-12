@@ -1,0 +1,125 @@
+name: DealFlow Kubernetes CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kubernetes-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static:
+    name: Kubernetes static validation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0 # The release commit contains the versioned SQL bundle.
+          persist-credentials: false
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        with:
+          node-version: 24
+      - name: Install pinned Helm, kubeconform and Trivy
+        run: |
+          scripts/kubernetes/install-ci-tools.sh
+          scripts/ci/install-trivy.sh
+      - name: Lint, render, validate schemas and scan
+        run: scripts/kubernetes/validate-static.sh
+
+  integration:
+    name: Isolated AMD64 Kind integration
+    needs: static
+    # Private image access is limited to protected main or an owner-controlled PR.
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.ref_protected) ||
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
+       github.event.pull_request.user.login == github.repository_owner &&
+       github.actor == github.repository_owner)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40 # A cold build compiles Traefik before running the Kind tests.
+    permissions:
+      contents: read
+      packages: read
+    env:
+      DEALFLOW_SCAN_LOCAL_IMAGES: '1'
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        with:
+          node-version: 24
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.6
+      - name: Install pinned Kubernetes tools and Trivy
+        run: |
+          scripts/kubernetes/install-ci-tools.sh kind
+          scripts/ci/install-trivy.sh
+      - name: Isolate kubeconfig and registry credentials
+        run: |
+          umask 077
+          docker_auth="$RUNNER_TEMP/dealflow-docker-auth"
+          mkdir -p "$docker_auth"
+          if [[ -x $HOME/.docker/cli-plugins/docker-buildx ]]; then
+            mkdir -p "$docker_auth/cli-plugins"
+            ln -s "$HOME/.docker/cli-plugins/docker-buildx" "$docker_auth/cli-plugins/docker-buildx"
+          fi
+          DOCKER_CONFIG="$docker_auth" docker buildx version
+          printf 'DEALFLOW_KUBECONFIG=%s/dealflow-kubeconfig\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+          printf 'DOCKER_CONFIG=%s\n' "$docker_auth" >> "$GITHUB_ENV"
+      - name: Set up read-only registry authentication
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          umask 077
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Verify and scan approved images
+        run: |
+          source scripts/kubernetes/common.sh
+          scripts/kubernetes/audit-indexes.sh
+          scan_failed=0
+          for role in backend frontend clamav; do
+            image=$(jq -er --arg role "$role" '.images[$role]' "$release_record")
+            platforms=(amd64)
+            if [[ $role != clamav ]]; then platforms+=(arm64); fi
+            for architecture in "${platforms[@]}"; do
+              printf 'Scanning %s on linux/%s\n' "$role" "$architecture"
+              trivy image --cache-backend memory --image-src remote --scanners vuln --no-progress \
+                --platform "linux/$architecture" --table-mode detailed --severity HIGH,CRITICAL \
+                --exit-code 1 "$image" || scan_failed=1
+            done
+          done
+          exit "$scan_failed"
+      - name: Start isolated cluster
+        run: scripts/kubernetes/cluster.sh create
+      - name: Provision pull credentials in the isolated cluster
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" |
+            jq -Rs --arg actor "$GITHUB_ACTOR" '{Username:$actor, Secret:.}' |
+            scripts/kubernetes/registry-secret.sh stdin
+      - name: Exercise isolated fixtures
+        run: |
+          scripts/kubernetes/local-fixtures.sh
+          scripts/kubernetes/operate.sh migrate local
+          scripts/kubernetes/operate.sh deploy local
+          scripts/kubernetes/test-local.sh
+      - name: Clean up disposable resources
+        if: always()
+        run: |
+          trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
+          if [[ -f $DEALFLOW_KUBECONFIG ]]; then
+            scripts/kubernetes/cluster.sh cleanup dealflow-test
+          fi

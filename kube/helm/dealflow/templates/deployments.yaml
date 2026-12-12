@@ -1,0 +1,173 @@
+{{- range $component := list "frontend" "backend" "worker" }}
+{{- $workload := index $.Values $component }}
+{{- $frontend := eq $component "frontend" }}
+{{- $worker := eq $component "worker" }}
+{{- $identity := dict "root" $ "component" $component }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "dealflow.name" $identity }}
+  labels:
+    {{- include "dealflow.labels" $identity | nindent 4 }}
+spec:
+  {{- if $worker }}
+  replicas: 1
+  strategy:
+    type: Recreate
+  {{- else }}
+  {{- if not (and (eq $component "backend") $.Values.backend.hpa.enabled) }}
+  replicas: {{ $workload.replicas }}
+  {{- end }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  {{- end }}
+  minReadySeconds: 3
+  progressDeadlineSeconds: 600
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      {{- include "dealflow.selector" $identity | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "dealflow.labels" $identity | nindent 8 }}
+      annotations:
+        {{- include "dealflow.annotations" $ | nindent 8 }}
+        dealflow.io/config-sha: {{ include (print $.Template.BasePath "/config.yaml") $ | sha256sum }}
+        {{- if and (not $frontend) $.Values.fixture.enabled }}
+        dealflow.io/fixture-preload-sha: {{ $.Values.fixture.preloadChecksum | quote }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "dealflow.name" $identity }}
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: {{ if $worker }}75{{ else if $frontend }}135{{ else }}25{{ end }}
+      nodeSelector:
+        kubernetes.io/os: linux
+      {{- if not $worker }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "dealflow.selector" $identity | nindent 14 }}
+      {{- end }}
+      {{- include "dealflow.pullSecret" $ | nindent 6 }}
+      securityContext:
+        {{- include "dealflow.podSecurity" (dict "uid" (ternary 101 65532 $frontend) "gid" (ternary 101 65532 $frontend)) | nindent 8 }}
+      containers:
+        - name: {{ $component }}
+          image: {{ index $.Values.release.images (ternary "backend" $component $worker) | quote }}
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            {{- include "dealflow.security" . | nindent 12 }}
+          resources:
+            {{- toYaml $workload.resources | nindent 12 }}
+          {{- if $frontend }}
+          ports:
+            - name: http
+              containerPort: 8080
+          lifecycle:
+            preStop:
+              exec:
+                command: ["/bin/sleep", "4"]
+          startupProbe: &frontendProbe
+            httpGet: {path: /index.html, port: http}
+            timeoutSeconds: 2
+            periodSeconds: 3
+            failureThreshold: 20
+          readinessProbe: *frontendProbe
+          livenessProbe:
+            httpGet: {path: /index.html, port: http}
+            periodSeconds: 15
+          volumeMounts:
+            - {name: runtime, mountPath: /etc/nginx/conf.d/default.conf, subPath: nginx.conf, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+            - {name: nginx-cache, mountPath: /var/cache/nginx}
+          {{- else }}
+          {{- include "dealflow.appEnv" $ | nindent 10 }}
+          {{- if or $worker $.Values.fixture.enabled }}
+          command: ["/usr/local/bin/node"]
+          args:
+            {{- if $.Values.fixture.enabled }}
+            - "--import=/app/fixture/neon-endpoint.mjs"
+            {{- end }}
+            {{- if $worker }}
+            - "--import=/app/kubernetes/worker-health.mjs"
+            - src/worker.js
+            {{- else }}
+            - src/index.js
+            {{- end }}
+          {{- end }}
+          {{- if $worker }}
+          startupProbe:
+            exec: &workerLive
+              command: ["/usr/local/bin/node", "-e", "fetch('http://127.0.0.1:3001/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+            timeoutSeconds: 3
+            periodSeconds: 3
+            failureThreshold: 20
+          readinessProbe:
+            exec:
+              command: ["/usr/local/bin/node", "-e", "fetch('http://127.0.0.1:3001/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+            timeoutSeconds: 3
+            periodSeconds: 15
+          livenessProbe:
+            exec: *workerLive
+            timeoutSeconds: 3
+            periodSeconds: 20
+          {{- else }}
+          ports:
+            - name: http
+              containerPort: 3000
+          lifecycle:
+            preStop:
+              exec:
+                command: ["/usr/local/bin/node", "-e", "setTimeout(()=>{},4000)"]
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            timeoutSeconds: 2
+            periodSeconds: 3
+            failureThreshold: 20
+          readinessProbe:
+            httpGet: {path: /ready, port: http}
+            timeoutSeconds: 3
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            timeoutSeconds: 2
+            periodSeconds: 15
+          {{- end }}
+          {{- if or $worker $.Values.fixture.enabled }}
+          volumeMounts:
+            {{- if $worker }}
+            - {name: runtime, mountPath: /app/kubernetes, readOnly: true}
+            {{- end }}
+            {{- if $.Values.fixture.enabled }}
+            - {name: fixture, mountPath: /app/fixture, readOnly: true}
+            {{- end }}
+          {{- end }}
+          {{- end }}
+      {{- if or $frontend $worker $.Values.fixture.enabled }}
+      volumes:
+        {{- if or $frontend $worker }}
+        - name: runtime
+          configMap:
+            name: {{ $.Release.Name }}-runtime
+        {{- end }}
+        {{- if $frontend }}
+        - name: tmp
+          emptyDir: {sizeLimit: 4Mi}
+        - name: nginx-cache
+          emptyDir: {sizeLimit: 384Mi}
+        {{- else if $.Values.fixture.enabled }}
+        - name: fixture
+          configMap:
+            name: dealflow-fixture-preload
+        {{- end }}
+      {{- end }}
+{{- end }}

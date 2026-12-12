@@ -1,0 +1,133 @@
+{{- if .Values.scanner.enabled }}
+{{- $identity := dict "root" . "component" "clamav" }}
+{{- $image := .Values.scanner.emulatedImage | default .Values.release.images.clamav }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "dealflow.name" $identity }}
+  labels:
+    {{- include "dealflow.labels" $identity | nindent 4 }}
+spec:
+  serviceName: {{ .Release.Name }}-clamav-headless
+  replicas: 1
+  minReadySeconds: 3
+  persistentVolumeClaimRetentionPolicy:
+    whenDeleted: Retain
+    whenScaled: Retain
+  selector:
+    matchLabels:
+      {{- include "dealflow.selector" $identity | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "dealflow.labels" $identity | nindent 8 }}
+      annotations:
+        {{- include "dealflow.annotations" . | nindent 8 }}
+        dealflow.io/approved-index: {{ .Values.release.images.clamav | quote }}
+    spec:
+      serviceAccountName: {{ include "dealflow.name" $identity }}
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 45
+      nodeSelector:
+        kubernetes.io/os: linux
+        kubernetes.io/arch: {{ ternary "arm64" "amd64" (not (empty .Values.scanner.emulatedImage)) }}
+      {{- include "dealflow.pullSecret" . | nindent 6 }}
+      securityContext:
+        {{- include "dealflow.podSecurity" (dict "uid" 100 "gid" 101) | nindent 8 }}
+      initContainers:
+        - name: seed-signatures
+          image: {{ $image | quote }}
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            {{- include "dealflow.security" . | nindent 12 }}
+          resources:
+            requests: {cpu: 50m, memory: 32Mi, ephemeral-storage: 16Mi}
+            limits: {cpu: 500m, memory: 128Mi, ephemeral-storage: 64Mi}
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              for name in main daily bytecode; do
+                if [ -s "/signatures/$name.cvd" ] || [ -s "/signatures/$name.cld" ]; then
+                  continue
+                fi
+                for ext in cvd cld; do
+                  source="/var/lib/clamav/$name.$ext"
+                  if [ -s "$source" ]; then
+                    cp "$source" "/signatures/$name.seed"
+                    mv "/signatures/$name.seed" "/signatures/$name.$ext"
+                    break
+                  fi
+                done
+              done
+              for name in main daily bytecode; do
+                test -s "/signatures/$name.cvd" || test -s "/signatures/$name.cld"
+              done
+          volumeMounts:
+            - {name: signatures, mountPath: /signatures}
+      containers:
+        - name: clamd
+          image: {{ $image | quote }}
+          imagePullPolicy: IfNotPresent
+          command: ["/sbin/tini", "-g", "--", "clamd", "--foreground"]
+          securityContext:
+            {{- include "dealflow.security" . | nindent 12 }}
+          resources:
+            {{- toYaml .Values.scanner.resources | nindent 12 }}
+          ports:
+            - {name: clamd, containerPort: 3310}
+          startupProbe:
+            exec: &ping
+              command: ["/bin/sh", "-ec", "printf 'zPING\\000' | nc -w 2 127.0.0.1 3310 | grep -q '^PONG'"]
+            timeoutSeconds: 4
+            periodSeconds: 5
+            failureThreshold: 48
+          readinessProbe:
+            exec: *ping
+            timeoutSeconds: 4
+            periodSeconds: 10
+          livenessProbe:
+            exec: *ping
+            timeoutSeconds: 4
+            periodSeconds: 20
+            failureThreshold: 4
+          volumeMounts:
+            - {name: signatures, mountPath: /var/lib/clamav, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+        {{- if .Values.scanner.updates }}
+        - name: freshclam
+          image: {{ $image | quote }}
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            {{- include "dealflow.security" . | nindent 12 }}
+          resources:
+            {{- toYaml .Values.scanner.updaterResources | nindent 12 }}
+          command: ["/sbin/tini", "-g", "--", "/bin/sh", "-ec"]
+          args:
+            - |
+              # FreshClam needs the notification socket for its first update.
+              until [ -S /tmp/clamd.sock ] && (printf 'zPING\000' | nc -w 2 127.0.0.1 3310 | grep -q '^PONG'); do
+                sleep 2
+              done
+              exec freshclam --foreground --stdout --daemon --checks=2
+          volumeMounts:
+            - {name: signatures, mountPath: /var/lib/clamav}
+            - {name: tmp, mountPath: /tmp}
+        {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 256Mi}
+  volumeClaimTemplates:
+    - metadata:
+        name: signatures
+        labels:
+          {{- include "dealflow.selector" $identity | nindent 10 }}
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with .Values.scanner.storageClass }}
+        storageClassName: {{ . | quote }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.scanner.storage | quote }}
+{{- end }}

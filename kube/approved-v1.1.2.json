@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "version": "1.1.2",
+  "commit": "32ba19e9dfe2727328b56634d1e4f0bd4d5cf17c",
+  "run_id": "48808584515",
+  "images": {
+    "backend": "ghcr.io/sadmanuddin/dealflow-backend@sha256:fb64e7d4c1e2c863961dc9b6a8fafa0932cd4ae013d5f4145c88d8599bbb6672",
+    "frontend": "ghcr.io/sadmanuddin/dealflow-frontend@sha256:78521601e302c8ee4a04e60fb22e537a97b207cb51d7cc36b3f82d86030b60b4",
+    "clamav": "ghcr.io/sadmanuddin/dealflow-clamav@sha256:2322384705a93ea2fbc929437e7e29975de52b93ca05f98bceb9f6436bf14e3e"
+  }
+}

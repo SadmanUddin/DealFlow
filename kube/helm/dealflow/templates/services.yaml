@@ -1,0 +1,24 @@
+{{- $services := list (dict "name" "frontend" "component" "frontend" "port" 8080 "target" "http") (dict "name" "backend" "component" "backend" "port" 3000 "target" "http") }}
+{{- if .Values.scanner.enabled }}
+{{- $services = concat $services (list (dict "name" "clamav" "component" "clamav" "port" 3310 "target" "clamd") (dict "name" "clamav-headless" "component" "clamav" "port" 3310 "target" "clamd")) }}
+{{- end }}
+{{- range $service := $services }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $.Release.Name }}-{{ $service.name }}
+  labels:
+    {{- include "dealflow.labels" (dict "root" $ "component" $service.component) | nindent 4 }}
+spec:
+  type: ClusterIP
+  {{- if eq $service.name "clamav-headless" }}
+  clusterIP: None
+  {{- end }}
+  selector:
+    {{- include "dealflow.selector" (dict "root" $ "component" $service.component) | nindent 4 }}
+  ports:
+    - name: {{ $service.target }}
+      port: {{ $service.port }}
+      targetPort: {{ $service.target }}
+{{- end }}
