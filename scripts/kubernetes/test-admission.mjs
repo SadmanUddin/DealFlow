@@ -12,6 +12,14 @@ function attempt(name, p, accepted, reason) {
  console.log(`${name}: PASS`);
 }
 attempt('approved signed image',pod,true);
+for(const namespace of ['dealflow-test','dealflow-ingress']) {
+ const workloads=JSON.parse(run(['-n',namespace,'get','pods','-o','json'])).items;
+ for(const workload of workloads) {
+  const probe={apiVersion:'v1',kind:'Pod',metadata:{name:'admission-existing-workload',namespace},spec:workload.spec};
+  attempt(`existing workload ${namespace}/${workload.spec.containers[0].name}`,probe,true);
+ }
+}
+
 for (const [name, mutate, reason] of [
  ['mutable tag',p=>p.spec.containers[0].image='ghcr.io/sadmanuddin/dealflow-backend:latest','approved immutable'],
  ['unapproved registry',p=>p.spec.containers[0].image='docker.io/library/alpine@sha256:'+'1'.repeat(64),'approved immutable'],
