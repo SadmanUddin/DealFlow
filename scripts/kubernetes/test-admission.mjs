@@ -6,9 +6,11 @@ const run = (args, input) => exec('kubectl',['--kubeconfig',config,'--context','
 const source = JSON.parse(run(['-n','dealflow-test','get','deploy','dealflow-backend','-o','json'])).spec.template;
 const pod = {apiVersion:'v1',kind:'Pod',metadata:{name:'admission-probe',namespace:'dealflow-test'},spec:source.spec};
 const clone = () => structuredClone(pod);
+const isDenial = e => /denied (?:the )?request|is forbidden/i.test(e.stderr ?? '') &&
+ !/failed calling webhook|context deadline exceeded|connection refused/i.test(e.stderr ?? '');
 function attempt(name, p, accepted, reason) {
  try {run(['create','--dry-run=server','-f','-'],JSON.stringify(p)); if (!accepted) throw Error(`${name}: unexpected admission`);}
- catch(e) {if (accepted || !e.stderr || !e.stderr.includes(reason)) throw e;}
+ catch(e) {if (accepted || !isDenial(e) || !e.stderr.includes(reason)) throw e;}
  console.log(`${name}: PASS`);
 }
 attempt('approved signed image',pod,true);
@@ -72,7 +74,7 @@ try {
  for(let n=0;n<20;n++) {
   await new Promise(r=>setTimeout(r,1000));
   try {run(['create','--dry-run=server','-f','-'],JSON.stringify(pod));}
-  catch(e) {if(e.stderr?.includes('dealflow-image-signatures')) {rejected=true;break;} throw e;}
+  catch(e) {if(isDenial(e) && e.stderr.includes('dealflow-image-signatures')) {rejected=true;break;} throw e;}
  }
  if(!rejected) throw Error('Wrong-key policy failed to reject signed image');
  console.log('incorrect signing key: PASS');
@@ -80,7 +82,7 @@ try {
 let restored=false;
 for(let n=0;n<30;n++) {
  try {run(['create','--dry-run=server','-f','-'],JSON.stringify(pod));restored=true;break;}
- catch(e) {if(!e.stderr?.includes('dealflow-image-signatures'))throw e;}
+ catch(e) {if(!isDenial(e) || !e.stderr.includes('dealflow-image-signatures'))throw e;}
  await new Promise(r=>setTimeout(r,1000));
 }
 if(!restored)throw Error('Restored trust anchor did not reconcile');
