@@ -124,6 +124,8 @@ jobs:
           node scripts/kubernetes/test-admission.mjs "$DEALFLOW_KUBECONFIG"
       - name: Exercise application, scanner, migrations and rollback
         run: scripts/kubernetes/test-local.sh
+      - name: Invalidate stale migration approval after credential revision
+        run: scripts/kubernetes/test-migration-credentials.sh
       - name: Verify namespace and controller isolation
         run: node scripts/kubernetes/test-network.mjs "$DEALFLOW_KUBECONFIG"
       - name: Rotate synthetic secrets through ESO

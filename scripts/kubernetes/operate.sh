@@ -55,7 +55,7 @@ if [[ $environment == local && $action == deploy ]]; then
   fi
 fi
 prepare_migration() {
-  local commit target
+  local commit target migration_secret credential_revision
   commit=$(jq -er .commit "$scratch/record.json")
   node "$root/scripts/kubernetes/migration-bundle.mjs" "$commit" > "$scratch/migrate.sql"
   bundle_sha=$(sha256 "$scratch/migrate.sql")
@@ -68,7 +68,16 @@ prepare_migration() {
   else
     target=$("${k[@]}" get namespace dealflow-staging -o 'jsonpath={.metadata.uid}')
   fi
-  target_revision=$(printf '%s' "$target" | openssl dgst -sha256 -r | awk '{print $1}')
+  # A completed Job must not authorize a newly bound or rotated database credential.
+  # Resolve the reference using Helm, then bind metadata only, never its values.
+  migration_secret=$("${h[@]}" template dealflow "$chart" "${values[@]}" --show-only templates/migration.yaml \
+    --set migration.enabled=true --set-string migration.bundleSha="$bundle_sha" \
+    --set-string migration.targetRevision="$bundle_sha" --set-file migration.sql="$scratch/migrate.sql" |
+    "${k[@]}" create --dry-run=client -f - -o json |
+    jq -res '[.[] | select(.kind=="Job") | .spec.template.spec.containers[0].env[] | select(.name=="PGHOST") | .valueFrom.secretKeyRef.name] | if length==1 then .[0] else error("Expected one migration Secret reference") end')
+  credential_revision=$("${k[@]}" get secret "$migration_secret" -o 'jsonpath={.metadata.uid}:{.metadata.resourceVersion}')
+  [[ -n $credential_revision ]] || fail "Migration credential metadata is unavailable"
+  target_revision=$(printf '%s:%s' "$target" "$credential_revision" | openssl dgst -sha256 -r | awk '{print $1}')
   "${h[@]}" template dealflow "$chart" "${values[@]}" --show-only templates/migration.yaml \
     --set migration.enabled=true --set-string migration.bundleSha="$bundle_sha" \
     --set-string migration.targetRevision="$target_revision" \
