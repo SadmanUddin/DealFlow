@@ -15,5 +15,5 @@ FROM reg.kyverno.io/kyverno/kyverno@sha256:9de49c5416ea536f00a205527197ac048abdf
 COPY --from=build /out/kyverno /ko-app/kyverno
 USER 65534:65534
 FROM reg.kyverno.io/kyverno/kyvernopre@sha256:339067e083430e0c97007541bef9cfdbac89bee13f7228772c77ae8aead14b8b AS init
-COPY --from=build /out/kyvernopre /ko-app/kyvernopre
+COPY --from=build /out/kyvernopre /ko-app/kyverno-init
 USER 65534:65534

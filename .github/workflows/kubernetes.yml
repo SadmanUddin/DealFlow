@@ -111,13 +111,13 @@ jobs:
           printf '%s' "$GHCR_TOKEN" |
             jq -Rs --arg actor "$GITHUB_ACTOR" '{Username:$actor, Secret:.}' |
             scripts/kubernetes/registry-secret.sh stdin
+      - name: Build, scan and install isolated admission and secret controllers
+        run: scripts/kubernetes/platform.sh install
       - name: Deploy verified release into isolated fixtures
         run: |
           scripts/kubernetes/local-fixtures.sh
           scripts/kubernetes/operate.sh migrate local
           scripts/kubernetes/operate.sh deploy local
-      - name: Build, scan and install isolated admission and secret controllers
-        run: scripts/kubernetes/platform.sh install
       - name: Enforce and test admission controls
         run: |
           scripts/kubernetes/admission.sh
