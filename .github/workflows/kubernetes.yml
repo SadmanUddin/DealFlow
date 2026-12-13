@@ -132,6 +132,12 @@ jobs:
         run: scripts/kubernetes/test-secrets.sh
       - name: Exercise HPA, node drain, storage and failed upgrade recovery
         run: scripts/kubernetes/test-reliability.sh
+      - name: Capture non-secret pod diagnostics on failure
+        if: failure()
+        run: |
+          if [[ -f $DEALFLOW_KUBECONFIG ]]; then
+            kubectl --kubeconfig "$DEALFLOW_KUBECONFIG" --context kind-dealflow-test get pods -A -o wide || true
+          fi
       - name: Clean up disposable resources
         if: always()
         run: |

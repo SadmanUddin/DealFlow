@@ -2,6 +2,7 @@
 # shellcheck source=scripts/kubernetes/common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 local_target
+[[ $(local_node_architecture) == amd64 ]] || fail "Full admission integration requires native AMD64; the ARM64 application-only fixture uses an emulated scanner child"
 check_release_approval "$release_record"
 umask 077
 scratch=$(mktemp -d)

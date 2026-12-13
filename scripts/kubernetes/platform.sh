@@ -7,6 +7,7 @@ trap 'rm -rf -- "$scratch"' EXIT
 mode=${1:-render}
 if [[ $mode == install ]]; then
   local_target
+  [[ $(local_node_architecture) == amd64 ]] || fail "Full admission integration requires native AMD64; the ARM64 application-only fixture uses an emulated scanner child"
   docker info --format '{{.MemTotal}}' | awk '$1 >= 6442450944 { enough=1 } END { exit !enough }' ||
     fail "Patched controller builds and the full integration suite require at least 6 GiB allocated to Docker"
   if "${k[@]}" get crd clusterpolicies.kyverno.io >/dev/null 2>&1; then
@@ -55,5 +56,6 @@ if [[ $mode == scan ]]; then
     done
 fi
 if [[ $mode == install ]]; then
-  node "$root/scripts/kubernetes/platform-network.mjs" "$local_config" | "${k[@]}" apply -f - >/dev/null
+  node "$root/scripts/kubernetes/platform-network.mjs" "$local_config" |
+    kubectl --kubeconfig "$local_config" --context kind-dealflow-test apply -f - >/dev/null
 fi

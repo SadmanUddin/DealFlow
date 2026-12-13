@@ -1,9 +1,9 @@
 import {execFileSync as exec} from 'node:child_process';
 const config=process.argv[2];
 const get=(...args)=>JSON.parse(exec('kubectl',['--kubeconfig',config,'--context','kind-dealflow-test',...args,'-o','json'],{encoding:'utf8'}));
-const endpoints=get('-n','default','get','endpoints','kubernetes');
+const slices=get('-n','default','get','endpointslices','-l','kubernetes.io/service-name=kubernetes');
 const api=get('-n','default','get','service','kubernetes');
-const addresses=[api.spec.clusterIP,...endpoints.subsets.flatMap(s=>s.addresses.map(a=>a.ip))];
+const addresses=[api.spec.clusterIP,...slices.items.flatMap(s=>s.endpoints.flatMap(e=>e.addresses))];
 if(!addresses.every(a=>/^\d+\.\d+\.\d+\.\d+$/.test(a)))throw Error('Local IPv4 API endpoints required');
 const apiPeers=[...new Set(addresses)].map(ip=>({ipBlock:{cidr:`${ip}/32`}}));
 const dns={to:[{namespaceSelector:{matchLabels:{'kubernetes.io/metadata.name':'kube-system'}},podSelector:{matchLabels:{'k8s-app':'kube-dns'}}}],ports:[{protocol:'UDP',port:53},{protocol:'TCP',port:53}]};

@@ -31,7 +31,7 @@ for (const [name, mutate, reason] of [
  ['writable root',p=>p.spec.containers[0].securityContext.readOnlyRootFilesystem=false,'restricted read-only'],
  ['host network',p=>p.spec.hostNetwork=true,'forbidden'],
  ['API token',p=>p.spec.automountServiceAccountToken=true,'API tokens'],
- ['init container bypass',p=>p.spec.initContainers=[{...structuredClone(p.spec.containers[0]),name:'bad-init',image:'busybox:latest'}],'approved immutable'],
+ ['init container bypass',p=>{const c=structuredClone(p.spec.containers[0]);for(const k of ['startupProbe','readinessProbe','livenessProbe','lifecycle'])delete c[k];p.spec.initContainers=[{...c,name:'bad-init',image:'busybox:latest'}];},'approved immutable'],
  ['unrelated namespace',p=>{p.metadata.namespace='default';p.spec.containers[0].image='busybox:latest';},'approved immutable'],
 ]) {const p=clone();mutate(p);attempt(name,p,false,reason);}
 for (const [name,mutate,reason] of [
@@ -50,13 +50,13 @@ const inventory=JSON.parse(inventoryOriginal);
 inventory.spec.validations[0].expression=inventory.spec.validations[0].expression.replace('c.image in [', `c.image in [${JSON.stringify(unsigned)},`);
 delete inventory.metadata.managedFields;delete inventory.status;
 try {
- run(['replace','-f','-'],JSON.stringify(inventory));
+ run(['patch','validatingadmissionpolicy','dealflow-workload-security','--type=json','--patch-file=/dev/stdin'],JSON.stringify([{op:'replace',path:'/spec/validations/0/expression',value:inventory.spec.validations[0].expression}]));
  await new Promise(r=>setTimeout(r,2000));
  const p=clone();p.spec.containers[0].image=unsigned;
  attempt('unsigned real index child rejected by signature webhook',p,false,'dealflow-image-signatures');
 } finally {
  const restore=JSON.parse(inventoryOriginal);delete restore.metadata.managedFields;delete restore.metadata.resourceVersion;delete restore.status;
- run(['apply','-f','-'],JSON.stringify(restore));
+ run(['patch','validatingadmissionpolicy','dealflow-workload-security','--type=json','--patch-file=/dev/stdin'],JSON.stringify([{op:'replace',path:'/spec/validations/0/expression',value:restore.spec.validations[0].expression}]));
 }
 
 // Change only the test policy's public key; no release key or signature is created.
@@ -66,7 +66,7 @@ const {generateKeyPairSync} = await import('node:crypto');
 wrong.spec.attestors[0].cosign.key.data=generateKeyPairSync('ec',{namedCurve:'prime256v1',publicKeyEncoding:{type:'spki',format:'pem'},privateKeyEncoding:{type:'pkcs8',format:'pem'}}).publicKey;
 delete wrong.metadata.managedFields; delete wrong.status;
 try {
- run(['replace','-f','-'],JSON.stringify(wrong));
+ run(['patch','imagevalidatingpolicy','dealflow-image-signatures','--type=json','--patch-file=/dev/stdin'],JSON.stringify([{op:'replace',path:'/spec/attestors/0/cosign/key/data',value:wrong.spec.attestors[0].cosign.key.data}]));
  // Wait for webhook policy reconciliation; a previously cached success must not bypass a changed key.
  let rejected=false;
  for(let n=0;n<20;n++) {
@@ -76,6 +76,12 @@ try {
  }
  if(!rejected) throw Error('Wrong-key policy failed to reject signed image');
  console.log('incorrect signing key: PASS');
-} finally { const restore=JSON.parse(original); delete restore.metadata.resourceVersion;delete restore.metadata.managedFields;delete restore.status;run(['apply','-f','-'],JSON.stringify(restore)); }
-await new Promise(r=>setTimeout(r,2000));
+} finally { const restore=JSON.parse(original); delete restore.metadata.resourceVersion;delete restore.metadata.managedFields;delete restore.status;run(['patch','imagevalidatingpolicy','dealflow-image-signatures','--type=json','--patch-file=/dev/stdin'],JSON.stringify([{op:'replace',path:'/spec/attestors/0/cosign/key/data',value:restore.spec.attestors[0].cosign.key.data}])); }
+let restored=false;
+for(let n=0;n<30;n++) {
+ try {run(['create','--dry-run=server','-f','-'],JSON.stringify(pod));restored=true;break;}
+ catch(e) {if(!e.stderr?.includes('dealflow-image-signatures'))throw e;}
+ await new Promise(r=>setTimeout(r,1000));
+}
+if(!restored)throw Error('Restored trust anchor did not reconcile');
 attempt('restored trust anchor',pod,true);

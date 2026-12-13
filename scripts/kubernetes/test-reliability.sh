@@ -30,6 +30,19 @@ backend:
 secretRevision: reliability
 YAML
 "$root/scripts/kubernetes/operate.sh" deploy local "$scratch/ha.yaml"
+# Establish an idle baseline so startup or pre-existing scale cannot satisfy the load assertion.
+baseline_ready=0
+baseline_samples=0
+for ((i=0;i<160;i++)); do
+  if "${k[@]}" get deployment dealflow-backend -o json | jq -e '.spec.replicas==2 and .status.readyReplicas==2' >/dev/null &&
+      "${k[@]}" get hpa dealflow-backend -o json | jq -e 'any(.status.currentMetrics[]?; .resource.name=="cpu" and (.resource.current.averageUtilization | type)=="number" and .resource.current.averageUtilization<65)' >/dev/null; then
+    baseline_samples=$((baseline_samples+1))
+    if [[ $baseline_samples -ge 3 ]]; then baseline_ready=1; break; fi
+  else baseline_samples=0; fi
+  sleep 3
+done
+[[ $baseline_ready == 1 ]] || fail 'HPA did not establish two idle replicas before load'
+printf '%s\n' 'Established two idle API replicas before controlled CPU load'
 # Load reaches the real health route while the HPA responds to actual CPU metrics.
 pod=$("${k[@]}" get pods -l app.kubernetes.io/component=backend -o json | jq -er '.items[] | select(.metadata.deletionTimestamp==null) | .metadata.name' | head -1)
 "${k[@]}" exec -i "$pod" -- /usr/local/bin/node --input-type=module - < "$root/kube/local/load.mjs" > "$scratch/load.json" &
