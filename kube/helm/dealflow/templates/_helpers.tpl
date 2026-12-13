@@ -80,6 +80,12 @@ env:
 {{- if not (regexMatch "^[a-z][a-z0-9-]{0,40}$" .Release.Name) -}}
   {{- fail "Use a simple Helm release name of at most 41 characters" -}}
 {{- end -}}
+{{- if and $v.externalSecrets.enabled (or (empty $v.externalSecrets.storeName) (empty $v.externalSecrets.remoteKey)) -}}
+  {{- fail "External Secrets requires an existing namespace SecretStore and remote key" -}}
+{{- end -}}
+{{- if hasKey $v.scheduling.nodeLabels "kubernetes.io/os" -}}
+  {{- fail "Use the chart OS constraint" -}}
+{{- end -}}
 {{- $release := $v.release -}}
 {{- if or (ne ($release.schema | int) 1) (not (regexMatch "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$" ($release.version | default ""))) (not (regexMatch "^[a-f0-9]{40}$" ($release.commit | default ""))) (not (regexMatch "^[1-9][0-9]{0,19}$" ($release.run_id | default ""))) -}}
   {{- fail "Supply the approved release record using the deployment verifier" -}}

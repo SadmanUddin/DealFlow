@@ -181,7 +181,7 @@ case "$action" in
   deploy)
     prepare_migration
     require_migration
-    "${h[@]}" upgrade --install dealflow "$chart" "${values[@]}" --server-side=false --wait --timeout 8m --history-max 10
+    "${h[@]}" upgrade --install dealflow "$chart" "${values[@]}" --server-side=false --rollback-on-failure --wait --timeout 8m --history-max 10
     reconcile_backend_replicas
     validate
     ;;

@@ -26,6 +26,12 @@ spec:
     metadata:
       labels: {dealflow.io/fixture: postgres}
     spec:
+      nodeSelector:
+        kubernetes.io/hostname: dealflow-test-control-plane
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
       serviceAccountName: dealflow-fixtures
       automountServiceAccountToken: false
       securityContext:
@@ -95,6 +101,12 @@ spec:
     metadata:
       labels: {dealflow.io/fixture: adapter}
     spec:
+      nodeSelector:
+        kubernetes.io/hostname: dealflow-test-control-plane
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
       serviceAccountName: dealflow-fixtures
       automountServiceAccountToken: false
       securityContext:

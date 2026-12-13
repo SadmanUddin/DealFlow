@@ -18,7 +18,7 @@ jobs:
   static:
     name: Kubernetes static validation
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -45,12 +45,13 @@ jobs:
        github.event.pull_request.user.login == github.repository_owner &&
        github.actor == github.repository_owner)
     runs-on: ubuntu-24.04
-    timeout-minutes: 40 # A cold build compiles Traefik before running the Kind tests.
+    timeout-minutes: 85 # A cold build compiles Traefik before running the Kind tests.
     permissions:
       contents: read
       packages: read
     env:
       DEALFLOW_SCAN_LOCAL_IMAGES: '1'
+      DEALFLOW_MULTINODE: '1'
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -115,7 +116,13 @@ jobs:
           scripts/kubernetes/local-fixtures.sh
           scripts/kubernetes/operate.sh migrate local
           scripts/kubernetes/operate.sh deploy local
+          scripts/kubernetes/platform.sh install
+          scripts/kubernetes/admission.sh
+          node scripts/kubernetes/test-admission.mjs "$DEALFLOW_KUBECONFIG"
           scripts/kubernetes/test-local.sh
+          node scripts/kubernetes/test-network.mjs "$DEALFLOW_KUBECONFIG"
+          scripts/kubernetes/test-secrets.sh
+          scripts/kubernetes/test-reliability.sh
       - name: Clean up disposable resources
         if: always()
         run: |

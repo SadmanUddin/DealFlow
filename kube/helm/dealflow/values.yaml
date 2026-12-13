@@ -71,3 +71,13 @@ migration:
   secretName: dealflow-migration
   expectedDatabase: ""
   expectedHost: ""
+# ExternalSecret contains references only, never provider credentials.
+externalSecrets:
+  enabled: false
+  storeName: ''
+  remoteKey: ''
+  refreshInterval: 1m
+secretRevision: 'initial'
+scheduling:
+  architectures: [amd64, arm64]
+  nodeLabels: {}

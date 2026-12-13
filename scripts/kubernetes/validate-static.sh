@@ -9,6 +9,11 @@ check_release_approval "$scratch/approved.json"
 jq '{release:., imagePullSecret:"dealflow-ghcr"}' "$scratch/approved.json" > "$scratch/release-values.json"
 node "$root/scripts/kubernetes/migration-bundle.mjs" "$(jq -er .commit "$scratch/approved.json")" > "$scratch/migrate.sql"
 bundle_sha=$(sha256 "$scratch/migrate.sql")
+node "$root/scripts/kubernetes/admission-policy.mjs" > "$scratch/admission.json"
+kubeconform -strict -summary -kubernetes-version 1.35.0 -skip ImageValidatingPolicy "$scratch/admission.json"
+"$root/scripts/kubernetes/platform.sh" render > "$scratch/platform.yaml"
+# Third-party CRDs are validated by the live API server during integration.
+"$root/scripts/kubernetes/platform.sh" scan
 shellcheck -x "$root"/scripts/kubernetes/*.sh
 cd "$root"
 

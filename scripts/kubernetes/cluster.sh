@@ -33,7 +33,13 @@ case "${1:-}" in
     if grep -Fxq dealflow-test <<< "$(kind get clusters 2>/dev/null)"; then
       fail "DealFlow test cluster already exists"
     fi
-    kind create cluster --name dealflow-test --config "$root/kube/local/kind.yaml" --image "$node_image" --kubeconfig "$local_config"
+    kind_config="$root/kube/local/kind.yaml"
+    if [[ ${DEALFLOW_MULTINODE:-0} == 1 ]]; then
+      docker info --format '{{.MemTotal}}' | awk '$1 >= 6442450944 { enough=1 } END { exit !enough }' ||
+        fail "Multi-node tests require at least 6 GiB allocated to Docker"
+      kind_config="$root/kube/local/kind-multinode.yaml"
+    fi
+    kind create cluster --name dealflow-test --config "$kind_config" --image "$node_image" --kubeconfig "$local_config"
     "$root/scripts/kubernetes/cluster.sh" addons
     ;;
   addons)
