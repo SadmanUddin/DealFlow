@@ -8,7 +8,7 @@ scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 # Admit only the exact, locally built fixture inventory already running in Kind.
 "${k[@]}" get pods -A -o json | jq '[.items[].spec | (.containers[]?,.initContainers[]?) | .image |
-  select(startswith("dealflow-local/"))] | unique' > "$scratch/fixtures.json"
+  select(test("^(docker.io/)?dealflow-local/kube-(fixture|postgres|traefik):"))] | unique' > "$scratch/fixtures.json"
 node "$root/scripts/kubernetes/admission-policy.mjs" "$scratch/fixtures.json" > "$scratch/policy.json"
 # Private registry verification uses a dedicated read-only credential in the controller namespace.
 "${k[@]}" get secret dealflow-ghcr -o json | jq '{apiVersion,kind,type,data,metadata:{name:"dealflow-ghcr",namespace:"kyverno"}}' |

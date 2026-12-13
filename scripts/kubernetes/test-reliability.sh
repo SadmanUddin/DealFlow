@@ -99,6 +99,7 @@ if [[ $nodes -gt 1 ]]; then
   "${k[@]}" wait --for=condition=Ready pod/drain-monitor --timeout=90s
   "${k[@]}" drain "$drain_node" --ignore-daemonsets --delete-emptydir-data --timeout=180s
   "${k[@]}" rollout status deployment/dealflow-backend --timeout=180s
+  "${k[@]}" -n dealflow-ingress rollout status deployment/dealflow-ingress-traefik --timeout=180s
   "${h[@]}" test dealflow --timeout 120s
   "${k[@]}" wait --for=jsonpath='{.status.phase}'=Succeeded pod/drain-monitor --timeout=150s
   "${k[@]}" uncordon "$drain_node"
