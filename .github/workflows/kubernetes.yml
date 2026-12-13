@@ -118,6 +118,8 @@ jobs:
           scripts/kubernetes/local-fixtures.sh
           scripts/kubernetes/operate.sh migrate local
           scripts/kubernetes/operate.sh deploy local
+      - name: Rotate synthetic legacy registry Secrets without exposing credentials
+        run: scripts/kubernetes/test-registry-rotation.sh
       - name: Enforce and test admission controls
         run: |
           scripts/kubernetes/admission.sh
