@@ -47,7 +47,7 @@ load_local_image() {
   local build_options=()
   if [[ -n ${4:-} ]]; then build_options+=(--target "$4"); fi
   architecture=$(local_node_architecture) || return
-  docker build "${build_options[@]}" --provenance=false --platform "linux/$architecture" -f "$dockerfile" -t "$name:dev" "$context" >&2 || return
+  docker build ${build_options[@]+"${build_options[@]}"} --provenance=false --platform "linux/$architecture" -f "$dockerfile" -t "$name:dev" "$context" >&2 || return
   image_sha=$(docker image inspect "$name:dev" --format '{{.Id}}') || return
   image="$name:${image_sha#sha256:}"
   docker tag "$name:dev" "$image" || return

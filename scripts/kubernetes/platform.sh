@@ -7,6 +7,8 @@ trap 'rm -rf -- "$scratch"' EXIT
 mode=${1:-render}
 if [[ $mode == install ]]; then
   local_target
+  docker info --format '{{.MemTotal}}' | awk '$1 >= 6442450944 { enough=1 } END { exit !enough }' ||
+    fail "Patched controller builds and the full integration suite require at least 6 GiB allocated to Docker"
   if "${k[@]}" get crd clusterpolicies.kyverno.io >/dev/null 2>&1; then
     [[ $("${k[@]}" get clusterpolicies -o json | jq '.items|length') == 0 ]] || fail 'Migrate legacy policies before installing current Kyverno'
   fi
@@ -36,7 +38,7 @@ for controller in kyverno external-secrets; do
     "${k[@]}" create namespace "$controller" --dry-run=client -o yaml | "${k[@]}" apply -f - >/dev/null
     "${k[@]}" label namespace "$controller" pod-security.kubernetes.io/enforce=restricted --overwrite >/dev/null
     "${h[@]}" upgrade --install "$controller" "$scratch/chart.tgz" -n "$controller" \
-      -f "$root/kube/platform/$controller.yaml" "${overrides[@]}" \
+      -f "$root/kube/platform/$controller.yaml" ${overrides[@]+"${overrides[@]}"} \
       --rollback-on-failure --wait --timeout 5m >/dev/null
   elif [[ $mode == render ]]; then
     helm template --skip-tests "$controller" "$scratch/chart.tgz" -n "$controller" -f "$root/kube/platform/$controller.yaml"

@@ -111,18 +111,25 @@ jobs:
           printf '%s' "$GHCR_TOKEN" |
             jq -Rs --arg actor "$GITHUB_ACTOR" '{Username:$actor, Secret:.}' |
             scripts/kubernetes/registry-secret.sh stdin
-      - name: Exercise isolated fixtures
+      - name: Deploy verified release into isolated fixtures
         run: |
           scripts/kubernetes/local-fixtures.sh
           scripts/kubernetes/operate.sh migrate local
           scripts/kubernetes/operate.sh deploy local
-          scripts/kubernetes/platform.sh install
+      - name: Build, scan and install isolated admission and secret controllers
+        run: scripts/kubernetes/platform.sh install
+      - name: Enforce and test admission controls
+        run: |
           scripts/kubernetes/admission.sh
           node scripts/kubernetes/test-admission.mjs "$DEALFLOW_KUBECONFIG"
-          scripts/kubernetes/test-local.sh
-          node scripts/kubernetes/test-network.mjs "$DEALFLOW_KUBECONFIG"
-          scripts/kubernetes/test-secrets.sh
-          scripts/kubernetes/test-reliability.sh
+      - name: Exercise application, scanner, migrations and rollback
+        run: scripts/kubernetes/test-local.sh
+      - name: Verify namespace and controller isolation
+        run: node scripts/kubernetes/test-network.mjs "$DEALFLOW_KUBECONFIG"
+      - name: Rotate synthetic secrets through ESO
+        run: scripts/kubernetes/test-secrets.sh
+      - name: Exercise HPA, node drain, storage and failed upgrade recovery
+        run: scripts/kubernetes/test-reliability.sh
       - name: Clean up disposable resources
         if: always()
         run: |

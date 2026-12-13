@@ -26,6 +26,12 @@ for (const [name, mutate, reason] of [
  ['init container bypass',p=>p.spec.initContainers=[{...structuredClone(p.spec.containers[0]),name:'bad-init',image:'busybox:latest'}],'approved immutable'],
  ['unrelated namespace',p=>{p.metadata.namespace='default';p.spec.containers[0].image='busybox:latest';},'approved immutable'],
 ]) {const p=clone();mutate(p);attempt(name,p,false,reason);}
+for (const [name,mutate,reason] of [
+ ['cluster-wide root restriction',p=>p.spec.containers[0].securityContext.runAsUser=0,'restricted read-only'],
+ ['cluster-wide host mount restriction',p=>p.spec.volumes.push({name:'host',hostPath:{path:'/etc'}}),'Host filesystem'],
+ ['cluster-wide resource requirement',p=>delete p.spec.containers[0].resources,'requests and limits'],
+]) {const p=clone();p.metadata.namespace='default';p.spec.serviceAccountName='default';mutate(p);attempt(name,p,false,reason);}
+
 // Admit one real unsigned index child to the image inventory temporarily, so the
 // signature webhook (rather than the inventory policy) must reject it.
 const index=JSON.parse(exec('docker',['buildx','imagetools','inspect','--raw',pod.spec.containers[0].image],{encoding:'utf8'}));
