@@ -67,13 +67,13 @@ done
 printf '%s\n' 'HPA CPU-driven scale-up, successful traffic and stabilized scale-down passed'
 
 # Intentionally unschedulable upgrade must roll back without changing the database.
-jq '{release:.,imagePullSecret:"dealflow-ghcr"}' "$release_record" > "$scratch/release.json"
-if "${h[@]}" upgrade dealflow "$chart" -f "$chart/values-local.yaml" -f "$scratch/ha.yaml" -f "$scratch/release.json" \
+# Preserve the verified baseline, including the ARM64 fixture's approved scanner child.
+if "${h[@]}" upgrade dealflow "$chart" --reuse-values \
     --set-string scheduling.nodeLabels.dealflow-test-unavailable=true --server-side=false \
     --rollback-on-failure --wait --timeout 45s > "$scratch/failed-upgrade.log" 2>&1; then
   fail 'The intentional unschedulable upgrade succeeded'
 fi
-"${h[@]}" status dealflow -o json | jq -e '.info.status=="deployed"' >/dev/null
+"${h[@]}" status dealflow -o json | jq -e '.info.status=="deployed"' >/dev/null || fail 'Failed upgrade did not recover automatically to a deployed revision'
 "$root/scripts/kubernetes/operate.sh" validate local
 printf '%s\n' 'Failed deployment recovered automatically to the previous application revision'
 

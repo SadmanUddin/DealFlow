@@ -1,7 +1,7 @@
 import {execFileSync as exec} from 'node:child_process';
-import fs from 'node:fs';
+import {assertLocalFixture} from './local-fixture.mjs';
 const config = process.argv[2];
-if (!config) throw Error('Dedicated kubeconfig required');
+assertLocalFixture(config);
 const run = (args, input) => exec('kubectl',['--kubeconfig',config,'--context','kind-dealflow-test',...args],{input,encoding:'utf8',stdio:['pipe','pipe','pipe']});
 const source = JSON.parse(run(['-n','dealflow-test','get','deploy','dealflow-backend','-o','json'])).spec.template;
 const pod = {apiVersion:'v1',kind:'Pod',metadata:{name:'admission-probe',namespace:'dealflow-test'},spec:source.spec};
@@ -32,7 +32,7 @@ for (const [name, mutate, reason] of [
  ['host network',p=>p.spec.hostNetwork=true,'forbidden'],
  ['API token',p=>p.spec.automountServiceAccountToken=true,'API tokens'],
  ['init container bypass',p=>{const c=structuredClone(p.spec.containers[0]);for(const k of ['startupProbe','readinessProbe','livenessProbe','lifecycle'])delete c[k];p.spec.initContainers=[{...c,name:'bad-init',image:'busybox:latest'}];},'approved immutable'],
- ['unrelated namespace',p=>{p.metadata.namespace='default';p.spec.containers[0].image='busybox:latest';},'approved immutable'],
+ ['unrelated namespace',p=>{p.metadata.namespace='default';p.spec.serviceAccountName='default';p.spec.containers[0].image='busybox:latest';},'approved immutable'],
 ]) {const p=clone();mutate(p);attempt(name,p,false,reason);}
 for (const [name,mutate,reason] of [
  ['cluster-wide root restriction',p=>p.spec.containers[0].securityContext.runAsUser=0,'restricted read-only'],
