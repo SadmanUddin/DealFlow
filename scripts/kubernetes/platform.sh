@@ -7,6 +7,9 @@ trap 'rm -rf -- "$scratch"' EXIT
 mode=${1:-render}
 if [[ $mode == install ]]; then
   local_target
+  if "${k[@]}" get crd clusterpolicies.kyverno.io >/dev/null 2>&1; then
+    [[ $("${k[@]}" get clusterpolicies -o json | jq '.items|length') == 0 ]] || fail 'Migrate legacy policies before installing current Kyverno'
+  fi
   # Rebuild vulnerable upstream binaries locally; these images are never pushed.
   export DEALFLOW_SCAN_LOCAL_IMAGES=1
   admission_image=$(load_local_image dealflow-local/kube-kyverno "$root/kube/local/kyverno.Dockerfile" "$scratch" admission)
@@ -33,14 +36,14 @@ for controller in kyverno external-secrets; do
       -f "$root/kube/platform/$controller.yaml" "${overrides[@]}" \
       --rollback-on-failure --wait --timeout 5m >/dev/null
   elif [[ $mode == render ]]; then
-    helm template "$controller" "$scratch/chart.tgz" -n "$controller" -f "$root/kube/platform/$controller.yaml"
+    helm template --skip-tests "$controller" "$scratch/chart.tgz" -n "$controller" -f "$root/kube/platform/$controller.yaml"
   elif [[ $mode == scan ]]; then
     : # Scan all pinned images below, once both chart archives have been authenticated.
   else fail 'Usage: platform.sh {render|install|scan}'; fi
 done
 if [[ $mode == scan ]]; then
   # Admission/init binaries are rebuilt and scanned by install. Readiness checker is an unused Helm test hook.
-  jq -r '.images | to_entries[] | select(.key | test("kyverno-cli|external-secrets")) | (.key | split(":")[0])+"@"+.value'  "$root/kube/platform/lock.json" |
+  jq -r '.images | to_entries[] | select(.key | test("external-secrets")) | (.key | split(":")[0])+"@"+.value'  "$root/kube/platform/lock.json" |
     while IFS= read -r image; do
       trivy image --cache-backend memory --image-src remote --scanners vuln --no-progress \
         --severity HIGH,CRITICAL --exit-code 1 "$image"

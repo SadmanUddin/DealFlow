@@ -27,14 +27,10 @@ admissionController:
       requests: {cpu: 100m, memory: 128Mi}
       limits: {cpu: '1', memory: 512Mi}
 
+# The installer rejects existing legacy policies before Helm runs.
 upgrade:
   legacyPolicyCheck:
-    image:
-      tag: v1.20.0@sha256:bd2b8b7c9d550ecf04e0bacaf351adce2f82ce67fd3f291075edcee7f8ab4ab4
+    enabled: false
 crds:
   migration:
-    image:
-      tag: v1.20.0@sha256:bd2b8b7c9d550ecf04e0bacaf351adce2f82ce67fd3f291075edcee7f8ab4ab4
-test:
-  image:
-    tag: v1.20.0@sha256:6079a30d75fe7ba868a5a7e5dfa71ee92a3a8bae97adcea1c8cfb1009280ee6c
+    enabled: false

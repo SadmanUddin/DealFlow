@@ -18,7 +18,7 @@ for (const [name, mutate, reason] of [
  ['unsigned image',p=>p.spec.containers[0].image='ghcr.io/sadmanuddin/dealflow-backend@sha256:'+'1'.repeat(64),'approved immutable'],
  ['root UID',p=>p.spec.containers[0].securityContext.runAsUser=0,'forbidden'],
  ['privileged',p=>{p.spec.containers[0].securityContext.privileged=true;p.spec.containers[0].securityContext.allowPrivilegeEscalation=true;},'forbidden'],
- ['host mount',p=>p.spec.volumes=[{name:'host',hostPath:{path:'/etc'}}],'forbidden'],
+ ['host mount',p=>p.spec.volumes.push({name:'host',hostPath:{path:'/etc'}}),'forbidden'],
  ['no resources',p=>delete p.spec.containers[0].resources,'requests and limits'],
  ['writable root',p=>p.spec.containers[0].securityContext.readOnlyRootFilesystem=false,'restricted read-only'],
  ['host network',p=>p.spec.hostNetwork=true,'forbidden'],
@@ -26,6 +26,25 @@ for (const [name, mutate, reason] of [
  ['init container bypass',p=>p.spec.initContainers=[{...structuredClone(p.spec.containers[0]),name:'bad-init',image:'busybox:latest'}],'approved immutable'],
  ['unrelated namespace',p=>{p.metadata.namespace='default';p.spec.containers[0].image='busybox:latest';},'approved immutable'],
 ]) {const p=clone();mutate(p);attempt(name,p,false,reason);}
+// Admit one real unsigned index child to the image inventory temporarily, so the
+// signature webhook (rather than the inventory policy) must reject it.
+const index=JSON.parse(exec('docker',['buildx','imagetools','inspect','--raw',pod.spec.containers[0].image],{encoding:'utf8'}));
+const child=index.manifests.find(m=>m.platform?.os==='linux' && m.platform?.architecture==='amd64').digest;
+const unsigned=pod.spec.containers[0].image.split('@')[0]+'@'+child;
+const inventoryOriginal=run(['get','validatingadmissionpolicy','dealflow-workload-security','-o','json']);
+const inventory=JSON.parse(inventoryOriginal);
+inventory.spec.validations[0].expression=inventory.spec.validations[0].expression.replace('c.image in [', `c.image in [${JSON.stringify(unsigned)},`);
+delete inventory.metadata.managedFields;delete inventory.status;
+try {
+ run(['replace','-f','-'],JSON.stringify(inventory));
+ await new Promise(r=>setTimeout(r,2000));
+ const p=clone();p.spec.containers[0].image=unsigned;
+ attempt('unsigned real index child rejected by signature webhook',p,false,'dealflow-image-signatures');
+} finally {
+ const restore=JSON.parse(inventoryOriginal);delete restore.metadata.managedFields;delete restore.metadata.resourceVersion;delete restore.status;
+ run(['apply','-f','-'],JSON.stringify(restore));
+}
+
 // Change only the test policy's public key; no release key or signature is created.
 const original = run(['get','imagevalidatingpolicy','dealflow-image-signatures','-o','json']);
 const wrong = JSON.parse(original);
