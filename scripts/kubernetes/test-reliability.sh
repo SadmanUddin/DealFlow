@@ -130,5 +130,12 @@ fi
 [[ $("${k[@]}" get pvc signatures-dealflow-clamav-0 -o 'jsonpath={.metadata.uid}') == "$pvc" ]]
 "${k[@]}" exec dealflow-clamav-0 -c clamd -- sh -ec 'sha256sum /var/lib/clamav/main.cvd' > "$scratch/after.sha"
 cmp "$scratch/before.sha" "$scratch/after.sha"
-"${k[@]}" top pods --containers
+# Aggregated metrics may briefly lag a rollout or node eviction; require recovery.
+metrics_ready=0
+for ((i=0;i<30;i++)); do
+  if "${k[@]}" top pods --containers > "$scratch/resources.txt" 2>&1; then metrics_ready=1; break; fi
+  sleep 3
+done
+[[ $metrics_ready == 1 ]] || fail 'Container resource metrics did not recover'
+cat "$scratch/resources.txt"
 printf '%s\n' 'ClamAV retained its PVC and signature database across pod recovery'
