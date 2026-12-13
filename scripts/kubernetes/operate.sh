@@ -151,7 +151,7 @@ verify_revision_images() {
         then $images.backend
         else null end;
       all(.[]; .kind as $kind | ["ConfigMap","ServiceAccount","NetworkPolicy","Service","Ingress",
-        "HorizontalPodAutoscaler","PodDisruptionBudget","Deployment","StatefulSet","Job"] | index($kind) != null) and
+        "HorizontalPodAutoscaler","PodDisruptionBudget","Deployment","StatefulSet","Job","ExternalSecret"] | index($kind) != null) and
       ([.[] | select(.kind=="Deployment") | .metadata.name] | sort) == ["dealflow-backend","dealflow-frontend","dealflow-worker"] and
       all(.[] | workloads; image_for(.) as $expected |
         (.spec.template.spec | [.containers[]?, .initContainers[]?, .ephemeralContainers[]?]) as $containers |
@@ -160,6 +160,17 @@ verify_revision_images() {
 }
 
 require_restricted_namespace
+if [[ $environment == staging ]]; then
+  "${k[@]}" get validatingadmissionpolicybinding dealflow-workload-security -o json |
+    jq -e '.spec.policyName=="dealflow-workload-security" and .spec.validationActions==["Deny"]' >/dev/null ||
+    fail "Enforced workload admission is required in staging"
+  "${k[@]}" get imagevalidatingpolicy dealflow-image-signatures -o json > "$scratch/admission.json"
+  jq -e --rawfile key "$root/security/cosign.pub" '
+    .status.conditionStatus.ready==true and .spec.failurePolicy=="Fail" and .spec.validationActions==["Deny"] and
+    .spec.validationConfigurations.required==true and .spec.validationConfigurations.verifyDigest==true and
+    .spec.attestors[0].cosign.key.data==$key
+  ' "$scratch/admission.json" >/dev/null || fail "Ready fail-closed signature admission with the approved key is required"
+fi
 # Helm's client-side merge allows the chart to reclaim the replica count when
 # removing an HPA, which writes that field using the scale subresource.
 case "$action" in

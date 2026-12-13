@@ -23,6 +23,9 @@ for controller in kyverno external-secrets; do
   if [[ $mode == install ]]; then
     overrides=()
     if [[ $controller == kyverno ]]; then
+      if [[ ${DEALFLOW_MULTINODE:-0} != 1 ]]; then
+        overrides+=(--set admissionController.replicas=1 --set admissionController.podDisruptionBudget.enabled=false)
+      fi
       overrides+=(--set-string admissionController.container.image.registry=docker.io
         --set-string admissionController.container.image.repository=dealflow-local/kube-kyverno
         --set-string "admissionController.container.image.tag=${admission_image##*:}"

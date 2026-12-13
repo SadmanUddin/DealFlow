@@ -16,7 +16,10 @@ features:
   policyExceptions:
     enabled: false
 admissionController:
-  replicas: 1
+  replicas: 2
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
   initContainer:
     image:
       tag: v1.20.0@sha256:339067e083430e0c97007541bef9cfdbac89bee13f7228772c77ae8aead14b8b

@@ -9,7 +9,7 @@ drain_node=
 cleanup() {
   [[ -z $load_pid ]] || { kill "$load_pid" 2>/dev/null || true; wait "$load_pid" 2>/dev/null || true; }
   [[ -z $drain_node ]] || "${k[@]}" uncordon "$drain_node" >/dev/null 2>&1 || true
-  "${k[@]}" delete pod scheduling-probe memory-probe --ignore-not-found --wait=false >/dev/null 2>&1 || true
+  "${k[@]}" delete pod scheduling-probe memory-probe drain-monitor --ignore-not-found --wait=false >/dev/null 2>&1 || true
   rm -rf -- "$scratch"
 }
 trap cleanup EXIT
@@ -88,10 +88,19 @@ if [[ $nodes -gt 1 ]]; then
   "${k[@]}" get pods -l app.kubernetes.io/component=backend -o json |
     jq -e '[.items[] | select(.metadata.deletionTimestamp==null) | .spec.nodeName] | unique | length>=2' >/dev/null
   drain_node=$("${k[@]}" get pods -l app.kubernetes.io/component=backend -o json | jq -er '[.items[] | select(.metadata.deletionTimestamp==null) | .spec.nodeName | select(.!="dealflow-test-control-plane")] | first')
-  # The Helm smoke Job sends requests across the Service before and after the eviction.
+  # Observe Service availability continuously from a pod outside the drained node.
+  "${k[@]}" get deployment dealflow-backend -o json | jq '{apiVersion:"v1",kind:"Pod",
+    metadata:{name:"drain-monitor",labels:{"app.kubernetes.io/instance":"dealflow","app.kubernetes.io/component":"test"}},
+    spec:.spec.template.spec} | .spec.nodeName="dealflow-test-control-plane" | .spec.restartPolicy="Never" |
+    .spec.containers[0] |= (del(.startupProbe,.readinessProbe,.livenessProbe,.lifecycle,.env,.envFrom) |
+      .command=["/usr/local/bin/node","--input-type=module","-e",
+        "const end=Date.now()+90000;let count=0;while(Date.now()<end){const r=await fetch(\"http://dealflow-backend:3000/health\",{signal:AbortSignal.timeout(3000)});if(!r.ok)process.exit(1);await r.arrayBuffer();count++;await new Promise(r=>setTimeout(r,100))}console.log(count)"] | .args=[])' |
+      "${k[@]}" create -f - >/dev/null
+  "${k[@]}" wait --for=condition=Ready pod/drain-monitor --timeout=90s
   "${k[@]}" drain "$drain_node" --ignore-daemonsets --delete-emptydir-data --timeout=180s
   "${k[@]}" rollout status deployment/dealflow-backend --timeout=180s
   "${h[@]}" test dealflow --timeout 120s
+  "${k[@]}" wait --for=jsonpath='{.status.phase}'=Succeeded pod/drain-monitor --timeout=150s
   "${k[@]}" uncordon "$drain_node"
   drain_node=
   printf '%s\n' 'Multi-node pod spread, PDB-aware node drain and API rescheduling passed'
@@ -101,7 +110,21 @@ fi
 # Retained local-path storage survives pod restarts; it cannot fail over to another node.
 pvc=$("${k[@]}" get pvc signatures-dealflow-clamav-0 -o 'jsonpath={.metadata.uid}')
 "${k[@]}" exec dealflow-clamav-0 -c clamd -- sh -ec 'sha256sum /var/lib/clamav/main.cvd' > "$scratch/before.sha"
+if [[ $nodes -gt 1 ]]; then
+  drain_node=dealflow-test-control-plane
+  "${k[@]}" cordon "$drain_node"
+fi
 "${k[@]}" delete pod dealflow-clamav-0 --wait=true
+if [[ $nodes -gt 1 ]]; then
+  for ((i=0;i<30;i++)); do
+    if "${k[@]}" get pod dealflow-clamav-0 -o json | jq -e 'any(.status.conditions[]?; .reason=="Unschedulable")' >/dev/null; then break; fi
+    sleep 2
+  done
+  "${k[@]}" get pod dealflow-clamav-0 -o json | jq -e 'any(.status.conditions[]?; .reason=="Unschedulable")' >/dev/null
+  "${k[@]}" uncordon "$drain_node"
+  drain_node=
+  printf '%s\n' 'Local-path PVC correctly prevented ClamAV failover while its node was cordoned'
+fi
 "${k[@]}" rollout status statefulset/dealflow-clamav --timeout=240s
 [[ $("${k[@]}" get pvc signatures-dealflow-clamav-0 -o 'jsonpath={.metadata.uid}') == "$pvc" ]]
 "${k[@]}" exec dealflow-clamav-0 -c clamd -- sh -ec 'sha256sum /var/lib/clamav/main.cvd' > "$scratch/after.sha"

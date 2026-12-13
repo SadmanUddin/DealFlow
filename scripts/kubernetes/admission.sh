@@ -2,6 +2,7 @@
 # shellcheck source=scripts/kubernetes/common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 local_target
+check_release_approval "$release_record"
 umask 077
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT

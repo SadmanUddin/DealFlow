@@ -13,5 +13,7 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
        go build -p 1 -trimpath -ldflags '-s -w' -o /out/kyvernopre ./cmd/kyverno-init
 FROM reg.kyverno.io/kyverno/kyverno@sha256:9de49c5416ea536f00a205527197ac048abdf32c5a75d633cd9afff8928f359d AS admission
 COPY --from=build /out/kyverno /ko-app/kyverno
+USER 65534:65534
 FROM reg.kyverno.io/kyverno/kyvernopre@sha256:339067e083430e0c97007541bef9cfdbac89bee13f7228772c77ae8aead14b8b AS init
 COPY --from=build /out/kyvernopre /ko-app/kyvernopre
+USER 65534:65534

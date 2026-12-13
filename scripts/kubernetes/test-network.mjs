@@ -7,10 +7,11 @@ const backend=get(['-n','dealflow-test','get','svc','dealflow-backend']).spec.cl
 const frontend=get(['-n','dealflow-test','get','svc','dealflow-frontend']).spec.clusterIP;
 const webhook=get(['-n','kyverno','get','svc','kyverno-svc']).spec.clusterIP;
 const pod={apiVersion:'v1',kind:'Pod',metadata:{name:'lateral-probe',namespace:'default'},spec:{...spec,serviceAccountName:'default',volumes:[],containers:[{...spec.containers[0],name:'probe',env:[],envFrom:[],volumeMounts:[],startupProbe:undefined,readinessProbe:undefined,livenessProbe:undefined,lifecycle:undefined,command:['/usr/local/bin/node','-e','require("node:http").createServer((q,s)=>s.end("probe")).listen(3000)'],args:[]}]}};
-const blocked=`const net=require('node:net'); const s=net.connect({host:process.argv[1],port:Number(process.argv[2])});s.setTimeout(3000,()=>{s.destroy();process.exit(0)});s.on('connect',()=>{s.destroy();process.exit(1)});s.on('error',()=>process.exit(0));`;
+const blocked=`const net=require('node:net'); const s=net.connect({host:process.argv[1],port:Number(process.argv[2])});s.setTimeout(3000,()=>{s.destroy();process.exit(0)});s.on('connect',()=>{s.destroy();process.exit(1)});s.on('error',e=>process.exit(['ETIMEDOUT','EHOSTUNREACH'].includes(e.code)?0:2));`;
 try {
  run(['create','-f','-'],JSON.stringify(pod));
  run(['-n','default','wait','--for=condition=Ready','pod/lateral-probe','--timeout=90s']);
+ run(['-n','default','exec','lateral-probe','--','/usr/local/bin/node','-e',"fetch('http://127.0.0.1:3000').then(r=>process.exit(r.ok?0:1))"]);
  const ip=get(['-n','default','get','pod','lateral-probe']).status.podIP;
  for(const [address,port] of [[backend,3000],[frontend,8080],[webhook,443]]) run(['-n','default','exec','lateral-probe','--','/usr/local/bin/node','-e',blocked,address,String(port)]);
  for(const component of ['backend','worker'])run(['-n','dealflow-test','exec',`deploy/dealflow-${component}`,'--','/usr/local/bin/node','-e',blocked,ip,'3000']);

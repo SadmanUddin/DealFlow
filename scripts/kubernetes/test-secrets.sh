@@ -41,7 +41,7 @@ subjects:
     name: dealflow-secret-reader
     namespace: dealflow-test
 YAML
-"${k[@]}" create token dealflow-secret-reader --duration=1h |
+"${k[@]}" create token dealflow-secret-reader --duration=1h | tr -d '\n' |
   "${k[@]}" create secret generic dealflow-eso-auth --from-file=token=/dev/stdin --dry-run=client -o json |
   "${k[@]}" apply --server-side -f - >/dev/null
 "${k[@]}" get secret dealflow-runtime -o json |
