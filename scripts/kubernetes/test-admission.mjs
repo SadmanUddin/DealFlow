@@ -3,6 +3,8 @@ import {assertLocalFixture} from './local-fixture.mjs';
 const config = process.argv[2];
 assertLocalFixture(config);
 const run = (args, input) => exec('kubectl',['--kubeconfig',config,'--context','kind-dealflow-test',...args],{input,encoding:'utf8',stdio:['pipe','pipe','pipe']});
+// These patches contain only public image references and public keys, never Secret data.
+const patch = (kind,name,operations) => run(['patch',kind,name,'--type=json','--patch',JSON.stringify(operations)]);
 const source = JSON.parse(run(['-n','dealflow-test','get','deploy','dealflow-backend','-o','json'])).spec.template;
 const pod = {apiVersion:'v1',kind:'Pod',metadata:{name:'admission-probe',namespace:'dealflow-test'},spec:source.spec};
 const clone = () => structuredClone(pod);
@@ -52,13 +54,13 @@ const inventory=JSON.parse(inventoryOriginal);
 inventory.spec.validations[0].expression=inventory.spec.validations[0].expression.replace('c.image in [', `c.image in [${JSON.stringify(unsigned)},`);
 delete inventory.metadata.managedFields;delete inventory.status;
 try {
- run(['patch','validatingadmissionpolicy','dealflow-workload-security','--type=json','--patch-file=/dev/stdin'],JSON.stringify([{op:'replace',path:'/spec/validations/0/expression',value:inventory.spec.validations[0].expression}]));
+ patch('validatingadmissionpolicy','dealflow-workload-security',[{op:'replace',path:'/spec/validations/0/expression',value:inventory.spec.validations[0].expression}]);
  await new Promise(r=>setTimeout(r,2000));
  const p=clone();p.spec.containers[0].image=unsigned;
  attempt('unsigned real index child rejected by signature webhook',p,false,'dealflow-image-signatures');
 } finally {
  const restore=JSON.parse(inventoryOriginal);delete restore.metadata.managedFields;delete restore.metadata.resourceVersion;delete restore.status;
- run(['patch','validatingadmissionpolicy','dealflow-workload-security','--type=json','--patch-file=/dev/stdin'],JSON.stringify([{op:'replace',path:'/spec/validations/0/expression',value:restore.spec.validations[0].expression}]));
+ patch('validatingadmissionpolicy','dealflow-workload-security',[{op:'replace',path:'/spec/validations/0/expression',value:restore.spec.validations[0].expression}]);
 }
 
 // Change only the test policy's public key; no release key or signature is created.
@@ -68,7 +70,7 @@ const {generateKeyPairSync} = await import('node:crypto');
 wrong.spec.attestors[0].cosign.key.data=generateKeyPairSync('ec',{namedCurve:'prime256v1',publicKeyEncoding:{type:'spki',format:'pem'},privateKeyEncoding:{type:'pkcs8',format:'pem'}}).publicKey;
 delete wrong.metadata.managedFields; delete wrong.status;
 try {
- run(['patch','imagevalidatingpolicy','dealflow-image-signatures','--type=json','--patch-file=/dev/stdin'],JSON.stringify([{op:'replace',path:'/spec/attestors/0/cosign/key/data',value:wrong.spec.attestors[0].cosign.key.data}]));
+ patch('imagevalidatingpolicy','dealflow-image-signatures',[{op:'replace',path:'/spec/attestors/0/cosign/key/data',value:wrong.spec.attestors[0].cosign.key.data}]);
  // Wait for webhook policy reconciliation; a previously cached success must not bypass a changed key.
  let rejected=false;
  for(let n=0;n<20;n++) {
@@ -78,7 +80,7 @@ try {
  }
  if(!rejected) throw Error('Wrong-key policy failed to reject signed image');
  console.log('incorrect signing key: PASS');
-} finally { const restore=JSON.parse(original); delete restore.metadata.resourceVersion;delete restore.metadata.managedFields;delete restore.status;run(['patch','imagevalidatingpolicy','dealflow-image-signatures','--type=json','--patch-file=/dev/stdin'],JSON.stringify([{op:'replace',path:'/spec/attestors/0/cosign/key/data',value:restore.spec.attestors[0].cosign.key.data}])); }
+} finally { const restore=JSON.parse(original); delete restore.metadata.resourceVersion;delete restore.metadata.managedFields;delete restore.status;patch('imagevalidatingpolicy','dealflow-image-signatures',[{op:'replace',path:'/spec/attestors/0/cosign/key/data',value:restore.spec.attestors[0].cosign.key.data}]); }
 let restored=false;
 for(let n=0;n<30;n++) {
  try {run(['create','--dry-run=server','-f','-'],JSON.stringify(pod));restored=true;break;}
