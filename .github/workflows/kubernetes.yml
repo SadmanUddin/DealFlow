@@ -18,7 +18,7 @@ jobs:
   static:
     name: Kubernetes static validation
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -45,12 +45,13 @@ jobs:
        github.event.pull_request.user.login == github.repository_owner &&
        github.actor == github.repository_owner)
     runs-on: ubuntu-24.04
-    timeout-minutes: 40 # A cold build compiles Traefik before running the Kind tests.
+    timeout-minutes: 85 # A cold build compiles Traefik before running the Kind tests.
     permissions:
       contents: read
       packages: read
     env:
       DEALFLOW_SCAN_LOCAL_IMAGES: '1'
+      DEALFLOW_MULTINODE: '1'
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -110,12 +111,35 @@ jobs:
           printf '%s' "$GHCR_TOKEN" |
             jq -Rs --arg actor "$GITHUB_ACTOR" '{Username:$actor, Secret:.}' |
             scripts/kubernetes/registry-secret.sh stdin
-      - name: Exercise isolated fixtures
+      - name: Build, scan and install isolated admission and secret controllers
+        run: scripts/kubernetes/platform.sh install
+      - name: Deploy verified release into isolated fixtures
         run: |
           scripts/kubernetes/local-fixtures.sh
           scripts/kubernetes/operate.sh migrate local
           scripts/kubernetes/operate.sh deploy local
-          scripts/kubernetes/test-local.sh
+      - name: Rotate synthetic legacy registry Secrets without exposing credentials
+        run: scripts/kubernetes/test-registry-rotation.sh
+      - name: Enforce and test admission controls
+        run: |
+          scripts/kubernetes/admission.sh
+          node scripts/kubernetes/test-admission.mjs "$DEALFLOW_KUBECONFIG"
+      - name: Exercise application, scanner, migrations and rollback
+        run: scripts/kubernetes/test-local.sh
+      - name: Invalidate stale migration approval after credential revision
+        run: scripts/kubernetes/test-migration-credentials.sh
+      - name: Verify namespace and controller isolation
+        run: node scripts/kubernetes/test-network.mjs "$DEALFLOW_KUBECONFIG"
+      - name: Rotate synthetic secrets through ESO
+        run: scripts/kubernetes/test-secrets.sh
+      - name: Exercise HPA, node drain, storage and failed upgrade recovery
+        run: scripts/kubernetes/test-reliability.sh
+      - name: Capture non-secret pod diagnostics on failure
+        if: failure()
+        run: |
+          if [[ -f $DEALFLOW_KUBECONFIG ]]; then
+            kubectl --kubeconfig "$DEALFLOW_KUBECONFIG" --context kind-dealflow-test get pods -A -o wide || true
+          fi
       - name: Clean up disposable resources
         if: always()
         run: |

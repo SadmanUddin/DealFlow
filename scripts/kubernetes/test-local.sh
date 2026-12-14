@@ -183,5 +183,12 @@ printf '%s\n' 'Failed migration Job rolled back its write and left the trusted l
 "$root/scripts/kubernetes/operate.sh" rollback local "$root/kube/local/values-fixture.yaml" "$release_record" "$revision" schema-compatible
 wait_replicas 1
 api
-"${k[@]}" top pod --containers
+# Aggregated metrics may briefly lag a rollout or node eviction; require recovery.
+metrics_ready=0
+for ((i=0;i<30;i++)); do
+  if "${k[@]}" top pods --containers > "$scratch/resources.txt" 2>&1; then metrics_ready=1; break; fi
+  sleep 3
+done
+[[ $metrics_ready == 1 ]] || fail 'Container resource metrics did not recover'
+cat "$scratch/resources.txt"
 printf '%s\n' 'Verified Helm rollback restored the previous application revision'

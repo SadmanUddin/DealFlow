@@ -3,6 +3,7 @@ set +x
 # shellcheck source=scripts/kubernetes/common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 local_target
+# Explicit rotation owns the selected pull Secret fields, including legacy bootstrap ownership.
 mode=${1:-desktop}
 name=${2:-dealflow-ghcr}
 [[ $name =~ ^[a-z][a-z0-9-]*$ ]] || fail "Invalid Secret name"
@@ -21,6 +22,12 @@ esac | jq -ce --arg name "$name" '
   select((.Username | type == "string" and length > 0) and (.Secret | type == "string" and length > 0)) |
   {apiVersion:"v1", kind:"Secret", metadata:{name:$name}, type:"kubernetes.io/dockerconfigjson",
    data:{".dockerconfigjson":({auths:{"ghcr.io":{auth:([.Username,.Secret] | join(":") | @base64)}}} | tojson | @base64)}}
-' 2>/dev/null | "${k[@]}" create -f - >/dev/null 2>&1 ||
-  fail "Could not create the pull Secret. Check credentials and use a new Secret name for rotation."
-printf '%s\n' "GHCR pull Secret created"
+' 2>/dev/null | "${k[@]}" apply --server-side --force-conflicts --field-manager=dealflow-registry -f - >/dev/null 2>&1 ||
+  fail "Could not create the pull Secret. Check scoped read-only credentials."
+printf '%s\n' "GHCR pull Secret reconciled"
+
+if "${k[@]}" get namespace kyverno >/dev/null 2>&1; then
+  "${k[@]}" get secret "$name" -o json | jq '{apiVersion,kind,type,data,metadata:{name:"dealflow-ghcr",namespace:"kyverno"}}' |
+    "${k[@]}" -n kyverno apply --server-side --force-conflicts --field-manager=dealflow-registry -f - >/dev/null 2>&1 ||
+    fail "Could not rotate the admission registry credential"
+fi

@@ -32,6 +32,13 @@ spec:
       nodeSelector:
         kubernetes.io/os: linux
         kubernetes.io/arch: {{ ternary "arm64" "amd64" (not (empty .Values.scanner.emulatedImage)) }}
+        {{- if .Values.fixture.enabled }}
+        kubernetes.io/hostname: dealflow-test-control-plane
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+        {{- end }}
       {{- include "dealflow.pullSecret" . | nindent 6 }}
       securityContext:
         {{- include "dealflow.podSecurity" (dict "uid" 100 "gid" 101) | nindent 8 }}
