@@ -55,7 +55,8 @@ jobs:
 
       - name: Test backend
         working-directory: backend
-        run: npm test -- --pool=threads --maxWorkers=1
+        # Isolate PGlite's WebAssembly runtime from V8 worker-thread JIT teardown.
+        run: npm test -- --pool=forks --maxWorkers=1
 
       - name: Audit backend dependencies
         if: success() || failure()

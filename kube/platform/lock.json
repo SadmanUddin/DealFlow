@@ -6,14 +6,14 @@
       "namespace": "kyverno"
     },
     "external-secrets": {
-      "url": "https://github.com/external-secrets/external-secrets/releases/download/helm-chart-2.15.0/external-secrets-2.15.0.tgz",
-      "sha256": "ed94d41cc67e392ea45e370345eb491b0fdc21387f1aaaefcf8e2e6c85089e1d",
+      "url": "https://github.com/external-secrets/external-secrets/releases/download/helm-chart-3.0.0/external-secrets-3.0.0.tgz",
+      "sha256": "94fd12937d82a2c26b809b1bf4b1d1425f89ee10d9e9ff420d45891f3cbed56a",
       "namespace": "external-secrets"
     }
   },
   "images": {
     "reg.kyverno.io/kyverno/kyverno:v1.20.0": "sha256:9de49c5416ea536f00a205527197ac048abdf32c5a75d633cd9afff8928f359d",
     "reg.kyverno.io/kyverno/kyvernopre:v1.20.0": "sha256:339067e083430e0c97007541bef9cfdbac89bee13f7228772c77ae8aead14b8b",
-    "ghcr.io/external-secrets/external-secrets:v2.15.0": "sha256:6888f243e5f8f7592c6d7fae2a5547c9e33531441b47b53807b9093b25a00e31"
+    "ghcr.io/external-secrets/external-secrets:v3.0.0": "sha256:2400b8eb28f4e58ddfba772facbe46bb8cffd0dae3c8d66a75bfe8744d1c2069"
   }
 }
