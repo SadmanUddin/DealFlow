@@ -12,6 +12,11 @@ case "$image" in
 esac
 
 options=()
+# Package repositories change independently of Docker's layer cache. Always run
+# runtime OS upgrades while retaining cached application dependency/build stages.
+case "$image" in
+  frontend|clamav) options+=(--no-cache-filter runtime) ;;
+esac
 case "$mode" in
   local) options+=(--load --provenance=false) ;;
   candidate)

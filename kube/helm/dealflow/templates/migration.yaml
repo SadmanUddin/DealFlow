@@ -4,7 +4,7 @@
 {{- if ne $sha .Values.migration.bundleSha }}
   {{- fail "Migration bundle checksum mismatch" }}
 {{- end }}
-{{- $image := "cgr.dev/chainguard/postgres@sha256:86ee131e0e7951cb446029b7545ca044d2e5211779cb66e8f451f3ede8cdd6e5" }}
+{{- $image := "cgr.dev/chainguard/postgres@sha256:63f21e97e7cbb5d79c78b851152d2e68b30c54ee8503e92bbd63abbe699453b9" }}
 {{- $target := required "Supply the migration target revision using the deployment verifier" .Values.migration.targetRevision }}
 {{- $jobRevision := list $sha $image $target .Values.migration.secretName .Values.migration.expectedHost .Values.migration.expectedDatabase .Values.release.commit | toJson | sha256sum }}
 {{- $name := printf "%s-db-%s" .Release.Name (trunc 16 $jobRevision) }}
