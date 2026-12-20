@@ -6,6 +6,7 @@
 !vite.config.ts
 !tsconfig*.json
 !nginx.conf
+!nginx-main.conf
 !public/
 !public/**
 !src/
