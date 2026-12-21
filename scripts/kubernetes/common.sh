@@ -45,6 +45,8 @@ local_node_architecture() {
 load_local_image() {
   local name=$1 dockerfile=$2 context=$3 architecture image_sha image severity=HIGH,CRITICAL
   local build_options=()
+  # PostgreSQL's OS repositories change independently of its pinned base image.
+  if [[ $name == dealflow-local/kube-postgres ]]; then build_options+=(--no-cache); fi
   if [[ -n ${4:-} ]]; then build_options+=(--target "$4"); fi
   architecture=$(local_node_architecture) || return
   docker build ${build_options[@]+"${build_options[@]}"} --provenance=false --platform "linux/$architecture" -f "$dockerfile" -t "$name:dev" "$context" >&2 || return
