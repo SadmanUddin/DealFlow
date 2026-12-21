@@ -5,7 +5,7 @@ set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 chart="$root/kube/helm/dealflow"
-release_record="$root/kube/approved-v1.1.2.json"
+release_record="$root/kube/approved-v1.1.3.json"
 local_config=${DEALFLOW_KUBECONFIG:-"${XDG_STATE_HOME:-$HOME/.local/state}/dealflow-kubernetes/kubeconfig"}
 
 fail() { printf '%s\n' "$*" >&2; exit 1; }
@@ -13,7 +13,7 @@ sha256() { openssl dgst -sha256 -r "$1" | awk '{print $1}'; }
 
 check_release_approval() {
   local record=$1
-  local expected=b11e86e84498898821d40a91d34f13c7fa8a27baa6cbe7e4738841582acbf02f
+  local expected=6e43b927744c026afdfc8636554c7c404f9556ea056f23de4496f05be35010eb
   local key_sha=391ca511d0ab929c40b31fa65da7d0f266898c62c1c468a003621133e90c0ec7
   [[ $(sha256 "$record") == "$expected" ]] || fail "Release record does not match the recorded approval"
   [[ $(sha256 "$root/security/cosign.pub") == "$key_sha" ]] || fail "Unexpected Cosign trust anchor"
