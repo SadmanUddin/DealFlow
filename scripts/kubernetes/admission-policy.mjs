@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const release = JSON.parse(fs.readFileSync(`${root}/kube/approved-v1.1.2.json`));
+const release = JSON.parse(fs.readFileSync(`${root}/kube/approved-v1.1.3.json`));
 const support = 'cgr.dev/chainguard/postgres@sha256:63f21e97e7cbb5d79c78b851152d2e68b30c54ee8503e92bbd63abbe699453b9';
 const fixtureImages = process.argv[2] ? JSON.parse(fs.readFileSync(process.argv[2])) : [];
 if (!fixtureImages.every(i => /^(docker\.io\/)?dealflow-local\/kube-(fixture|postgres|traefik):[a-f0-9]{64}$/.test(i))) throw Error('Invalid isolated fixture inventory');
