@@ -16,6 +16,7 @@ RUN addgroup -S -g 101 nginx \
     && adduser -S -D -H -u 101 -G nginx nginx \
     && apk upgrade --no-cache \
     && apk add --no-cache nginx \
+    && ln -sf /dev/stderr /var/log/nginx/error.log \
     && mkdir -p /var/cache/nginx /etc/nginx/conf.d \
     && chown nginx:nginx /var/cache/nginx \
     && chmod 0700 /var/cache/nginx
