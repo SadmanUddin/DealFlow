@@ -233,6 +233,26 @@ export const getListingImage = async (listingId, viewerId) => {
         )
       )
     : inArray(businessListings.status, ['published', 'sold']);
+  return authorizedImage(listingId, access);
+};
+
+export const getModerationListingImage = async (listingId, viewer) => {
+  if (!viewer?.id || viewer.role !== 'admin')
+    throw fail(403, 'FORBIDDEN', 'Administrator access is required');
+  return authorizedImage(
+    listingId,
+    inArray(businessListings.status, [
+      'pending',
+      'rejected',
+      'suspended',
+      'published',
+      'sold',
+    ]),
+    true
+  );
+};
+
+const authorizedImage = async (listingId, access, privateResponse = false) => {
   const [listing] = await db
     .select({
       imageKey: businessListings.image_key,
@@ -244,7 +264,8 @@ export const getListingImage = async (listingId, viewerId) => {
     .limit(1);
   if (!listing?.imageKey)
     throw fail(404, 'LISTING_IMAGE_NOT_FOUND', 'Listing image was not found');
-  const isPublic = ['published', 'sold'].includes(listing.status);
+  const isPublic =
+    !privateResponse && ['published', 'sold'].includes(listing.status);
   return {
     loadStream: () => downloadObject(listing.imageKey),
     etag: isPublic

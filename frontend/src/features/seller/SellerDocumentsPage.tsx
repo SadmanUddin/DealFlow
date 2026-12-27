@@ -49,9 +49,8 @@ export function SellerDocumentsPage() {
       {query.data ? (
         <div className="space-y-4">
           <p className="rounded-xl border border-emerald-900/10 bg-emerald-50 px-4 py-3 text-sm leading-6 text-emerald-950">
-            Choose a buyer conversation to upload or manage shared files. File
-            access stays tied to the conversation, and downloads do not expose
-            storage URLs.
+            Choose a buyer conversation to review or share files. Only
+            participants in that conversation can access its documents.
           </p>
           <SectionCard className="p-4">
             <label className="flex h-11 items-center gap-2 rounded-lg border border-line px-3">

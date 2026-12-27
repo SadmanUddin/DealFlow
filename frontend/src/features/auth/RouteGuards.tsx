@@ -1,9 +1,10 @@
-import { Navigate, useLocation } from "react-router";
-import type { ReactNode } from "react";
+import { Link, Navigate, useLocation } from "react-router";
+import { useMemo, type ReactNode } from "react";
 import { LoadingState } from "@/components/shared/LoadingState";
 import { toApiError } from "@/lib/api-error";
 import { useAuth } from "./useAuth";
 import type { UserRole } from "./types";
+import { readReturn } from "./return-context";
 
 export function RequireAuth({
   children,
@@ -53,9 +54,15 @@ export function RequireAuth({
 
 export function RequireGuest({ children }: { children: ReactNode }) {
   const { user, isLoading, initializationError } = useAuth();
+  const location = useLocation();
+  // Keep the destination for this navigation while sign-in consumes its storage.
+  const destination = useMemo(
+    () => readReturn(location.state) ?? "/account",
+    [location],
+  );
   if (isLoading) return <LoadingState label="Checking your session" />;
   if (initializationError) return children;
-  if (user) return <Navigate replace to="/account" />;
+  if (user) return <Navigate replace to={destination} />;
   return children;
 }
 
@@ -72,6 +79,12 @@ export function UnauthorizedPage() {
           ? `Your ${user.role} account does not have access to this area.`
           : "Sign in with an account that has access."}
       </p>
+      <Link
+        className="mt-5 inline-flex justify-center rounded-lg border border-control bg-white px-4 py-3 text-sm font-medium text-forest"
+        to={user ? `/${user.role}` : "/login"}
+      >
+        {user ? "Return to workspace" : "Sign in"}
+      </Link>
     </section>
   );
 }

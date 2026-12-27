@@ -264,7 +264,7 @@ export function BuyerNotificationsPage() {
                         ? notificationDescription(item)
                         : "Account activity"}
                     </p>
-                    <p className="mt-1.5 text-[0.68rem] text-ink-faint">
+                    <p className="mt-1.5 text-xs text-ink-faint">
                       {new Intl.DateTimeFormat(undefined, {
                         dateStyle: "medium",
                         timeStyle: "short",
@@ -284,7 +284,7 @@ export function BuyerNotificationsPage() {
                     ) : null}
                     {!item.readAt ? (
                       <button
-                        className="text-[0.68rem] font-semibold text-emerald-800 hover:text-emerald-950"
+                        className="text-xs font-semibold text-emerald-800 hover:text-emerald-950"
                         disabled={markOne.isPending}
                         onClick={() => markOne.mutate(item.id)}
                         type="button"
@@ -294,7 +294,7 @@ export function BuyerNotificationsPage() {
                     ) : null}
                     <button
                       aria-label="Delete notification"
-                      className="text-[0.68rem] font-semibold text-ink-soft hover:text-rose-800"
+                      className="text-xs font-semibold text-ink-soft hover:text-rose-800"
                       disabled={remove.isPending}
                       onClick={() => remove.mutate(item.id)}
                       type="button"

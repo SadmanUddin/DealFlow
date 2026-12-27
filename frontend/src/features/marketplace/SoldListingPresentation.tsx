@@ -11,8 +11,8 @@ import { ListingMedia } from "./ListingMedia";
 
 export function SoldBadge() {
   return (
-    <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-emerald-950 px-3 py-1.5 text-xs font-bold tracking-[0.14em] text-white shadow-sm">
-      <BadgeCheck size={15} aria-hidden="true" /> SOLD
+    <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-emerald-950 px-3 py-1.5 text-xs font-semibold tracking-normal text-white shadow-sm">
+      <BadgeCheck size={15} aria-hidden="true" /> Sold
     </span>
   );
 }
@@ -27,7 +27,7 @@ export function PublicSalePrice({ listing }: { listing: PublicListing }) {
     </>
   ) : (
     <p className="text-sm font-semibold text-emerald-950">
-      Sold — Price Undisclosed
+      Sold — price undisclosed
     </p>
   );
 }
@@ -49,7 +49,7 @@ export function SoldListingDetail({
       >
         <ArrowLeft size={16} aria-hidden="true" /> Sold businesses
       </Link>
-      <article className="mt-6 overflow-hidden rounded-2xl border border-line bg-white shadow-card">
+      <article className="mt-6 overflow-hidden rounded-xl border border-line bg-white shadow-card">
         <div className="grid lg:grid-cols-[1.05fr_1fr]">
           <div className="relative min-h-56 overflow-hidden bg-emerald-50 sm:min-h-80">
             <ListingMedia
@@ -65,9 +65,9 @@ export function SoldListingDetail({
           </div>
           <div className="p-6 sm:p-10">
             <p className="text-sm font-semibold text-emerald-900">
-              This Business Has Been Sold
+              This business has been sold
             </p>
-            <h1 className="mt-3 break-words font-display text-4xl leading-[1.02] tracking-[-0.025em] text-navy-950 sm:text-6xl">
+            <h1 className="mt-3 break-words font-display text-4xl leading-[1.08] tracking-[-0.025em] text-navy-950 sm:text-5xl">
               {listing.title}
             </h1>
             <p className="mt-4 flex flex-wrap items-center gap-2 text-sm text-ink-soft">
@@ -104,7 +104,7 @@ export function SoldListingDetail({
               className="mt-3 h-auto min-h-10 whitespace-normal bg-emerald-900 text-left text-white hover:bg-emerald-950"
             >
               <Link to="/marketplace">
-                Explore Available Businesses{" "}
+                Explore available businesses{" "}
                 <ArrowUpRight size={16} aria-hidden="true" />
               </Link>
             </Button>

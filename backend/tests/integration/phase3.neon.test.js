@@ -1,3 +1,4 @@
+import { assertCurrentTestSchema } from './helpers/current-schema.js';
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -164,8 +165,8 @@ describe('DealFlow Phase 3 Neon search and discovery', () => {
       );
     }
 
-    sql = neon(testUrl);
-    const [identity] = await sql`
+    const candidateSql = neon(testUrl);
+    const [identity] = await candidateSql`
       select current_database() as database_name,
              current_user as database_role,
              current_setting(${'neon.project_id'}, true) as project_id,
@@ -182,6 +183,8 @@ describe('DealFlow Phase 3 Neon search and discovery', () => {
       );
     }
 
+    await assertCurrentTestSchema(candidateSql);
+    sql = candidateSql;
     const migrations = await sql`
       select id::text as id, created_at::text as created_at
       from drizzle.__drizzle_migrations order by created_at
@@ -318,7 +321,7 @@ describe('DealFlow Phase 3 Neon search and discovery', () => {
       expect(row.title).toContain(marker);
       expect(row).not.toHaveProperty('sellerId');
       expect(row).not.toHaveProperty('seller_id');
-      expect(row).not.toHaveProperty('status');
+      expect(row.status).toBe('published');
       expect(row).not.toHaveProperty('rejectionReason');
       expect(row).not.toHaveProperty('rejection_reason');
     }

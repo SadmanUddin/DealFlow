@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -283,7 +283,7 @@ describe("seller workspace", () => {
       listing: { ...listing, status: "pending" },
     });
     renderSellerListingLifecycle("/seller/listings");
-    await screen.findByText("pending");
+    await screen.findByText("Pending");
     await user.click(screen.getByRole("link", { name: "Edit listing" }));
 
     expect(await screen.findByText(/awaiting review/i)).toBeInTheDocument();
@@ -410,6 +410,32 @@ describe("seller workspace", () => {
       expect(dealApi.respondToOffer).toHaveBeenCalledWith(19, 28, "accept"),
     );
   });
+  it("shows actions for the selected deal when another deal also has a pending proposal", async () => {
+    const user = userEvent.setup();
+    vi.mocked(dealApi.listDeals).mockResolvedValue({
+      deals: [deal, { ...deal, id: 20, listing_id: 9 }],
+      pagination: page(2),
+    });
+    vi.mocked(sellerApi.listMyListings).mockResolvedValue({
+      listings: [listing, { ...listing, id: 9, title: "Second business" }],
+      pagination: page(2),
+    });
+    vi.mocked(dealApi.listOffers).mockImplementation(async (id) => ({
+      offers: [{ ...offer, id: id === 20 ? 29 : 28, deal_id: id }],
+      pagination: page(1),
+    }));
+    renderPage("/seller/deals?deal=20", <SellerOffersPage />);
+    await screen.findByText("Current buyer proposal");
+    await user.click(screen.getByRole("button", { name: "Accept" }));
+    await user.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
+        name: "Accept offer",
+      }),
+    );
+    await waitFor(() =>
+      expect(dealApi.respondToOffer).toHaveBeenCalledWith(20, 29, "accept"),
+    );
+  });
 
   it("submits a counteroffer linked to the buyer's pending proposal", async () => {
     const user = userEvent.setup();
@@ -418,6 +444,12 @@ describe("seller workspace", () => {
     await user.type(screen.getByLabelText("Counteroffer amount"), "470000");
     await user.click(
       screen.getByRole("button", { name: "Submit counteroffer" }),
+    );
+    expect(dealApi.createOffer).not.toHaveBeenCalled();
+    const review = await screen.findByRole("alertdialog");
+    expect(review).toHaveTextContent("470,000");
+    await user.click(
+      within(review).getByRole("button", { name: "Submit counteroffer" }),
     );
     await waitFor(() =>
       expect(dealApi.createOffer).toHaveBeenCalledWith(

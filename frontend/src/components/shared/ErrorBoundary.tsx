@@ -21,7 +21,7 @@ export class ErrorBoundary extends Component<
       return (
         <main className="grid min-h-screen place-items-center bg-paper px-6">
           <div className="max-w-md text-center">
-            <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-rose-50 text-rose-700">
+            <span className="mx-auto grid size-12 place-items-center rounded-xl bg-rose-50 text-rose-700">
               <AlertTriangle aria-hidden="true" size={21} />
             </span>
             <h1 className="mt-5 text-2xl font-semibold tracking-tight text-ink">

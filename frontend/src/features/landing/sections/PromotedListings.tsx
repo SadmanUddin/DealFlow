@@ -23,8 +23,8 @@ export function PromotedListings({ sold = false }: { sold?: boolean }) {
     >
       <div className="page-container">
         <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
-          <h2 className="editorial-title text-4xl text-ink sm:text-6xl" id={id}>
-            {sold ? "Recently Sold Businesses" : "Featured businesses"}
+          <h2 className="editorial-title text-4xl text-ink sm:text-5xl" id={id}>
+            {sold ? "Recently sold businesses" : "Latest businesses"}
           </h2>
           <Button asChild variant="outline">
             <Link to={sold ? "/marketplace?availability=sold" : "/marketplace"}>
@@ -36,7 +36,7 @@ export function PromotedListings({ sold = false }: { sold?: boolean }) {
           <div
             className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
             role="status"
-            aria-label="Loading featured businesses"
+            aria-label="Loading latest businesses"
           >
             {[1, 2, 3].map((index) => (
               <ListingCardSkeleton key={index} />
@@ -50,7 +50,7 @@ export function PromotedListings({ sold = false }: { sold?: boolean }) {
           </div>
         ) : (
           <div
-            className="flex items-start gap-4 rounded-2xl border border-line bg-white p-5 sm:p-7"
+            className="flex items-start gap-4 rounded-xl border border-line bg-white p-5 sm:p-7"
             role="status"
           >
             <Building2
@@ -61,8 +61,8 @@ export function PromotedListings({ sold = false }: { sold?: boolean }) {
             <div>
               <p className="font-semibold">
                 {query.isError
-                  ? "Featured businesses are temporarily unavailable"
-                  : "No featured businesses right now"}
+                  ? "Latest businesses are temporarily unavailable"
+                  : "No latest businesses right now"}
               </p>
               <p className="mt-1 text-sm leading-6 text-ink-soft">
                 {query.isError

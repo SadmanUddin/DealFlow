@@ -1,3 +1,4 @@
+import { FinancialFacts } from "@/components/shared/FinancialFacts";
 import { MapPin } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
@@ -5,14 +6,16 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { PublicListing } from "./marketplace-api";
 import { PublicSalePrice, SoldBadge } from "./SoldListingPresentation";
-import { formatListingMoney, formatSoldDate } from "./marketplace-format";
+import { formatSoldDate } from "./marketplace-format";
 import { ListingMedia } from "./ListingMedia";
 
 export function ListingCard({
   listing,
   comparison,
+  financialsAvailable = true,
 }: {
   listing: PublicListing;
+  financialsAvailable?: boolean;
   comparison?: {
     selected: boolean;
     limitReached: boolean;
@@ -32,13 +35,12 @@ export function ListingCard({
   ] as const;
 
   return (
-    <Card className="group flex h-full flex-col overflow-hidden rounded-2xl border-line bg-white shadow-none transition-[border-color,box-shadow] duration-200 hover:border-emerald-800/50 hover:shadow-card">
+    <Card className="group flex h-full flex-col overflow-hidden rounded-xl border-line bg-white shadow-none transition-[border-color,box-shadow] duration-200 hover:border-emerald-800/50 hover:shadow-soft">
       <Link
-        aria-label={`View ${listing.title}`}
         className="flex flex-1 flex-col rounded-[inherit] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-emerald-700/40"
         to={`/listings/${listing.id}`}
       >
-        <div className="relative aspect-[16/10] overflow-hidden border-b border-line bg-mist">
+        <div className="relative aspect-[16/9] overflow-hidden border-b border-line bg-mist">
           <ListingMedia
             industry={listing.industry}
             title={listing.title}
@@ -49,7 +51,7 @@ export function ListingCard({
             {sold ? (
               <SoldBadge />
             ) : (
-              <span className="inline-flex min-h-7 items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-emerald-900 shadow-sm">
+              <span className="inline-flex min-h-7 items-center gap-1.5 rounded-md bg-white px-2.5 py-1 text-xs font-semibold text-emerald-900 shadow-sm">
                 <span
                   aria-hidden="true"
                   className="size-1.5 rounded-full bg-emerald-700"
@@ -60,11 +62,11 @@ export function ListingCard({
           </div>
         </div>
         <div className="flex flex-1 flex-col p-5">
-          <p className="mb-2 break-words text-xs font-semibold tracking-wide text-emerald-900">
+          <p className="mb-2 break-words text-xs font-medium text-emerald-900">
             {listing.industry || "Industry not provided"}
           </p>
-          <h3 className="break-words font-display text-[1.65rem] leading-[1.05] text-navy-950 group-hover:text-emerald-900">
-            {listing.title}
+          <h3 className="break-words font-display text-2xl leading-[1.05] text-navy-950 group-hover:text-emerald-900">
+            <span className="sr-only">View</span> {listing.title}
           </h3>
           <p className="mt-2 flex items-center gap-1.5 break-words text-sm text-ink-soft">
             <MapPin
@@ -96,21 +98,18 @@ export function ListingCard({
             </div>
           ) : (
             <div className="mt-auto pt-5">
-              <dl className="grid grid-cols-2 overflow-hidden rounded-xl border border-line bg-paper">
-                {financials.map(([label, amount]) => (
-                  <div
-                    key={label}
-                    className={`min-w-0 px-3 py-2.5 ${label === "Asking price" ? "col-span-2 border-b border-line bg-emerald-50/70" : "even:border-r even:border-line"}`}
-                  >
-                    <dt className="text-xs leading-4 text-ink-soft">{label}</dt>
-                    <dd
-                      className={`mt-1 break-words font-semibold leading-5 text-navy-950 tabular-nums ${label === "Asking price" ? "text-base" : "text-sm"}`}
-                    >
-                      {formatListingMoney(amount, listing.currency)}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
+              <FinancialFacts
+                currency={listing.currency}
+                facts={(financialsAvailable
+                  ? financials
+                  : financials.slice(0, 1)
+                ).map(([label, amount]) => ({ label, amount }))}
+              />
+              {!financialsAvailable && (
+                <p className="mt-2 text-xs text-ink-soft">
+                  View the listing for revenue and EBITDA
+                </p>
+              )}
               <p className="mt-2 text-xs text-ink-soft">
                 Seller-provided figures · {listing.currency}
               </p>

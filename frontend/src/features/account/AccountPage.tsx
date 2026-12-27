@@ -35,6 +35,7 @@ export function AccountPage() {
   const { user: sessionUser } = useAuth();
   const [formError, setFormError] = useState("");
   const [savedMessage, setSavedMessage] = useState("");
+  const [preferencesNotice, setPreferencesNotice] = useState("");
   const [deactivateOpen, setDeactivateOpen] = useState(false);
   const [deactivatePassword, setDeactivatePassword] = useState("");
   const [deactivateError, setDeactivateError] = useState("");
@@ -63,7 +64,7 @@ export function AccountPage() {
     mutationFn: (value: EmailPreferences) => updateEmailPreferences(value),
     onSuccess: (value) => {
       queryClient.setQueryData(["account", "email-preferences"], value);
-      setSavedMessage("Notification preferences updated.");
+      setPreferencesNotice("Notification preferences updated.");
     },
   });
   const deactivateMutation = useMutation({
@@ -86,7 +87,8 @@ export function AccountPage() {
     defaultValues: { name: "" },
   });
   useEffect(() => {
-    if (profileQuery.data) form.reset({ name: profileQuery.data.name });
+    if (profileQuery.data)
+      form.reset({ name: profileQuery.data.name }, { keepDirtyValues: true });
   }, [form, profileQuery.data]);
   const notice = (location.state as { notice?: string } | null)?.notice;
 
@@ -102,6 +104,7 @@ export function AccountPage() {
         <ErrorState
           title="Profile unavailable"
           description={toApiError(profileQuery.error).message}
+          onRetry={() => void profileQuery.refetch()}
         />
       </section>
     );
@@ -339,12 +342,17 @@ export function AccountPage() {
                 ))}
               </div>
             ) : null}
+            {preferencesNotice && (
+              <p className="mt-3 text-sm text-emerald-900" role="status">
+                {preferencesNotice}
+              </p>
+            )}
             {preferencesMutation.isError ? (
               <p role="alert" className="mt-3 text-sm text-rose-800">
                 {toApiError(preferencesMutation.error).message}
               </p>
             ) : null}
-            <div className="mt-7 border-t border-line pt-5">
+            <div className="mt-8 border-t border-rose-200 pt-6">
               <h3 className="text-sm font-semibold text-red-800">
                 Deactivate account
               </h3>
@@ -354,7 +362,7 @@ export function AccountPage() {
                 required for active marketplace transactions.
               </p>
               <Button
-                className="mt-3"
+                className="mt-3 border-rose-300 text-rose-900 hover:bg-rose-50"
                 variant="outline"
                 onClick={() => {
                   setDeactivateError("");

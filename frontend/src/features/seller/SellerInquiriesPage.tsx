@@ -161,7 +161,7 @@ export function SellerInquiriesPage() {
             </SectionCard>
           )}
           {query.data.pagination.totalPages > 1 ? (
-            <div className="flex items-center justify-between rounded-xl border border-line bg-white px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-white px-4 py-3">
               <p className="text-xs text-ink-soft">
                 Page {page} of {query.data.pagination.totalPages} ·{" "}
                 {query.data.pagination.total} inquiries

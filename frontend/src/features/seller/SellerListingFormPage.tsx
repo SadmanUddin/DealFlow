@@ -1,3 +1,4 @@
+import { UnsavedChangesGuard } from "@/components/shared/UnsavedChangesGuard";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -79,9 +80,9 @@ const blank: FormValues = {
 };
 const labelClass = "mb-1.5 block text-sm font-semibold text-navy-950";
 const inputClass =
-  "h-11 w-full rounded-lg border border-line bg-white px-3 text-sm text-navy-950 outline-none transition placeholder:text-ink-faint focus:border-emerald-600 focus:ring-4 focus:ring-emerald-500/10";
+  "h-11 w-full rounded-lg border border-line bg-white px-3 text-sm text-navy-950 outline-none transition-colors placeholder:text-ink-faint focus:border-emerald-600 focus:ring-4 focus:ring-emerald-500/10";
 const textareaClass =
-  "min-h-36 w-full resize-y rounded-lg border border-line bg-white px-3 py-2.5 text-sm leading-6 text-navy-950 outline-none transition placeholder:text-ink-faint focus:border-emerald-600 focus:ring-4 focus:ring-emerald-500/10";
+  "min-h-36 w-full resize-y rounded-lg border border-line bg-white px-3 py-2.5 text-sm leading-6 text-navy-950 outline-none transition-colors placeholder:text-ink-faint focus:border-emerald-600 focus:ring-4 focus:ring-emerald-500/10";
 
 export function SellerListingFormPage() {
   const { id: rawId } = useParams();
@@ -218,6 +219,7 @@ function ListingEditor({ id }: { id?: number }) {
     );
   return (
     <>
+      <UnsavedChangesGuard when={isDirty && !save.isPending} />
       <Link
         className="mb-4 inline-flex items-center gap-2 text-sm font-semibold text-emerald-800 hover:text-emerald-950"
         to="/seller/listings"

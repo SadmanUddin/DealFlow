@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useSearchDraft } from "@/components/shared/useSearchDraft";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
 import { Search, ChevronLeft, ChevronRight, UserRound } from "lucide-react";
@@ -30,9 +30,7 @@ export function AdminUsersPage() {
   )
     ? (searchParams.get("status") as (typeof statusOptions)[number])
     : "all";
-  const [inputState, setInputState] = useState({ queryText, input: queryText });
-  const input =
-    inputState.queryText === queryText ? inputState.input : queryText;
+  const [input, setInput] = useSearchDraft(queryText);
   const query = useQuery({
     queryKey: ["admin", "users", page, 20, queryText, role, status],
     queryFn: () =>
@@ -84,9 +82,7 @@ export function AdminUsersPage() {
             />
             <input
               className="h-10 w-full rounded-lg border border-line bg-white pl-9 pr-3 text-sm outline-none focus:border-emerald-700 focus:ring-4 focus:ring-emerald-500/10"
-              onChange={(event) =>
-                setInputState({ queryText, input: event.target.value })
-              }
+              onChange={(event) => setInput(event.target.value)}
               placeholder="Name or email"
               value={input}
             />
@@ -176,7 +172,10 @@ export function AdminUsersPage() {
                   </thead>
                   <tbody className="divide-y divide-line">
                     {query.data.users.map((user) => (
-                      <tr className="transition hover:bg-mist/40" key={user.id}>
+                      <tr
+                        className="transition-colors hover:bg-mist/40"
+                        key={user.id}
+                      >
                         <td className="px-5 py-4">
                           <Link
                             className="font-semibold text-navy-950 hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
@@ -226,6 +225,15 @@ export function AdminUsersPage() {
                       </span>
                       <span className="mt-1 block text-xs capitalize text-ink-faint">
                         {user.role} · {user.isActive ? "active" : "suspended"}
+                      </span>
+                      <span className="mt-1 block text-xs text-ink-soft">
+                        {user.emailVerified
+                          ? "Email verified"
+                          : "Email unverified"}
+                        {" · Joined "}
+                        {new Intl.DateTimeFormat(undefined, {
+                          dateStyle: "medium",
+                        }).format(new Date(user.createdAt))}
                       </span>
                     </span>
                   </Link>

@@ -1,3 +1,9 @@
+import { listingStatus } from '../../src/models/listing.model.js';
+import {
+  assertCurrentTestSchema,
+  currentMigrations,
+  verifyRegisteredTestUser,
+} from './helpers/current-schema.js';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
@@ -39,7 +45,6 @@ const emails = {
   admin: `${emailPrefix}admin@integration.test`,
 };
 const password = `Phase2-${runId}-strong-Password!`;
-const trackedEmails = [];
 const createdListingIds = [];
 let sql;
 let app;
@@ -72,7 +77,6 @@ const withCsrf = (builder, credentials) =>
     .set('X-CSRF-Token', credentials.csrf);
 
 const signUp = async (email, role = 'buyer') => {
-  trackedEmails.push(email);
   return request(app)
     .post('/api/auth/sign-up')
     .send({ name: `Phase 2 ${role}`, email, password, role });
@@ -87,13 +91,11 @@ const signIn = async email => {
 };
 
 const verify = async response => {
-  expect(response.status).toBe(201);
-  expect(response.body.verificationToken).toBeTruthy();
-  const verified = await request(app)
-    .post('/api/auth/verify-email')
-    .send({ token: response.body.verificationToken });
-  expect(verified.status).toBe(200);
-  return response.body.user.id;
+  expect(response.status).toBe(202);
+  expect(response.headers['set-cookie']).toBeUndefined();
+  for (const field of ['user', 'csrfToken', 'verificationToken'])
+    expect(response.body).not.toHaveProperty(field);
+  return verifyRegisteredTestUser(sql, app, response.body.email);
 };
 
 const createListing = async (credentials, overrides = {}) => {
@@ -119,38 +121,25 @@ const listingRow = async id => {
 
 const removeCreatedUsers = async () => {
   if (!sql) return;
-  const errors = [];
-  for (const email of new Set(trackedEmails)) {
-    try {
-      await sql`
-        delete from public.users
-        where email = ${email} and email like ${`${emailPrefix}%`}
-      `;
-    } catch {
-      errors.push('user cleanup failed');
-    }
-  }
+  const scope = `${emailPrefix}%`;
+  // Audit actors remain as disabled synthetic accounts: audit records are immutable.
+  await sql`update public.users set is_active = false where email like ${scope}
+    and exists (select 1 from public.admin_audit_logs where actor_id = users.id)`;
+  await sql`delete from public.auth_sessions where user_id in (select id from public.users where email like ${scope})`;
+  await sql`delete from public.auth_tokens where user_id in (select id from public.users where email like ${scope})`;
+  await sql`delete from public.outbox_events where payload->>'email' like ${scope}`;
+  await sql`delete from public.users where email like ${scope}
+    and not exists (select 1 from public.admin_audit_logs where actor_id = users.id)`;
   for (const id of new Set(createdListingIds)) {
-    try {
-      const [remaining] = await sql`
-        select count(*)::int as count from public.business_listings
-        where id = ${id} and title like ${`%${runId}%`}
-      `;
-      if (remaining.count !== 0) errors.push('listing cleanup failed');
-    } catch {
-      errors.push('listing cleanup verification failed');
-    }
+    const [remaining] =
+      await sql`select count(*)::int as count from public.business_listings
+      where id = ${id} and title like ${`%${runId}%`}`;
+    if (remaining.count !== 0) throw new Error('test listing cleanup failed');
   }
-  try {
-    const [remainingUsers] = await sql`
-      select count(*)::int as count from public.users
-      where email like ${`${emailPrefix}%`}
-    `;
-    if (remainingUsers.count !== 0) errors.push('test user cleanup failed');
-  } catch {
-    errors.push('test user cleanup verification failed');
-  }
-  if (errors.length) throw new Error([...new Set(errors)].join(', '));
+  const [remaining] = await sql`select count(*)::int as count from public.users
+    where email like ${scope} and (is_active or not exists (
+      select 1 from public.admin_audit_logs where actor_id = users.id))`;
+  if (remaining.count !== 0) throw new Error('test account cleanup failed');
 };
 
 const integrationDescribe = process.env.TEST_DATABASE_URL
@@ -168,8 +157,8 @@ integrationDescribe('Phase 2 real Neon integration', () => {
       );
     }
 
-    sql = neon(testUrl);
-    const [identity] = await sql`
+    const candidateSql = neon(testUrl);
+    const [identity] = await candidateSql`
       select current_database() as database_name,
              current_user as database_role,
              current_setting('neon.project_id', true) as project_id,
@@ -186,6 +175,8 @@ integrationDescribe('Phase 2 real Neon integration', () => {
       );
     }
 
+    await assertCurrentTestSchema(candidateSql);
+    sql = candidateSql;
     const migrations = await sql`
       select id::text as id, created_at::text as created_at
       from drizzle.__drizzle_migrations order by created_at
@@ -283,11 +274,10 @@ integrationDescribe('Phase 2 real Neon integration', () => {
       order by e.enumsortorder
     `;
     const statuses = enumRows.map(({ enumlabel }) => enumlabel);
-    if (
-      JSON.stringify(statuses) !==
-      JSON.stringify(['draft', 'pending', 'published', 'rejected', 'archived'])
-    ) {
-      throw new Error('listing_status enum values do not match Phase 2');
+    if (JSON.stringify(statuses) !== JSON.stringify(listingStatus.enumValues)) {
+      throw new Error(
+        'listing_status enum values do not match the current listing model'
+      );
     }
 
     targetReport = {
@@ -317,27 +307,32 @@ integrationDescribe('Phase 2 real Neon integration', () => {
       projectId: expectedTarget.projectId,
       database: expectedTarget.database,
       role: expectedTarget.role,
-      migrationCount: 3,
-      listingStatuses: [
-        'draft',
-        'pending',
-        'published',
-        'rejected',
-        'archived',
-      ],
+      migrationCount: currentMigrations.length,
+      listingStatuses: listingStatus.enumValues,
     });
   });
 
   it('runs the authenticated listing lifecycle and verifies persisted Neon state', async () => {
     const sellerARegistration = await signUp(emails.sellerA, 'seller');
-    expect(sellerARegistration.status).toBe(201);
-    const sellerAInitially = auth(sellerARegistration);
-    const sellerAId = sellerARegistration.body.user.id;
-
-    const sellerAUnverifiedDraft = await createListing(sellerAInitially);
-    expect(sellerAUnverifiedDraft.status).toBe(201);
-    const primaryId = sellerAUnverifiedDraft.body.listing.id;
-    expect(sellerAUnverifiedDraft.body.listing.status).toBe('draft');
+    expect(sellerARegistration.status).toBe(202);
+    expect(sellerARegistration.headers['set-cookie']).toBeUndefined();
+    const unverifiedSignIn = await request(app)
+      .post('/api/auth/sign-in')
+      .send({ email: emails.sellerA, password });
+    expect(unverifiedSignIn.status).toBe(403);
+    expect(unverifiedSignIn.body.error.code).toBe(
+      'EMAIL_VERIFICATION_REQUIRED'
+    );
+    expect(unverifiedSignIn.headers['set-cookie']).toBeUndefined();
+    expect(
+      (await request(app).post('/api/listings').send(listingInput())).status
+    ).toBe(401);
+    const sellerAId = await verify(sellerARegistration);
+    const sellerA = await signIn(emails.sellerA);
+    const primaryDraft = await createListing(sellerA);
+    expect(primaryDraft.status).toBe(201);
+    const primaryId = primaryDraft.body.listing.id;
+    expect(primaryDraft.body.listing.status).toBe('draft');
     const primaryInitially = await listingRow(primaryId);
     expect(primaryInitially.seller_id).toBe(sellerAId);
     expect(primaryInitially.asking_price).toBe('123456.78');
@@ -346,28 +341,13 @@ integrationDescribe('Phase 2 real Neon integration', () => {
     expect(primaryInitially.created_at).toBeTruthy();
     expect(primaryInitially.updated_at).toBeTruthy();
 
-    expect(
-      (
-        await withCsrf(
-          request(app).post(`/api/listings/${primaryId}/submit`),
-          sellerAInitially
-        ).send({})
-      ).status
-    ).toBe(403);
-    expect(
-      (await request(app).post('/api/listings').send(listingInput())).status
-    ).toBe(401);
-
-    const verifiedSellerAId = await verify(sellerARegistration);
-    expect(verifiedSellerAId).toBe(sellerAId);
-    const sellerA = await signIn(emails.sellerA);
-
     const sellerBRegistration = await signUp(emails.sellerB, 'seller');
     const sellerBId = await verify(sellerBRegistration);
     const sellerB = await signIn(emails.sellerB);
 
     const buyerRegistration = await signUp(emails.buyer, 'buyer');
-    const buyer = auth(buyerRegistration);
+    await verify(buyerRegistration);
+    const buyer = await signIn(emails.buyer);
     expect(
       (
         await withCsrf(request(app).post('/api/listings'), buyer).send(
@@ -381,7 +361,7 @@ integrationDescribe('Phase 2 real Neon integration', () => {
     ).toBe(403);
 
     const adminRegistration = await signUp(emails.admin, 'buyer');
-    const adminId = adminRegistration.body.user.id;
+    const adminId = await verify(adminRegistration);
     const [promoted] = await sql`
       update public.users set role = 'admin'
       where id = ${adminId} and email = ${emails.admin} and role = 'buyer'
@@ -537,6 +517,9 @@ integrationDescribe('Phase 2 real Neon integration', () => {
     expect(approvePrimary.body.listing.publishedAt).toBeTruthy();
     const primaryPublished = await listingRow(primaryId);
     expect(primaryPublished.published_at).toBeTruthy();
+    await expect(
+      sql`delete from public.admin_audit_logs where actor_id = ${adminId}`
+    ).rejects.toThrow('append-only');
     expect(
       new Date(primaryPublished.updated_at).getTime()
     ).toBeGreaterThanOrEqual(new Date(primaryPublished.created_at).getTime());
@@ -555,9 +538,11 @@ integrationDescribe('Phase 2 real Neon integration', () => {
     ).send({ action: 'reject', rejectionReason: `Review ${runId}` });
     expect(rejected.status).toBe(200);
     expect(rejected.body.listing.status).toBe('rejected');
-    expect(rejected.body.listing.rejectionReason).toBe(`Review ${runId}`);
+    expect(rejected.body.listing.rejectionReason).toBe(
+      'Review [redacted value]'
+    );
     expect((await listingRow(rejectedId)).rejection_reason).toBe(
-      `Review ${runId}`
+      'Review [redacted value]'
     );
     expect((await request(app).get(`/api/listings/${rejectedId}`)).status).toBe(
       404
@@ -577,7 +562,9 @@ integrationDescribe('Phase 2 real Neon integration', () => {
     ).send({ title: `Edited rejected ${runId}` });
     expect(editedRejected.status).toBe(200);
     expect(editedRejected.body.listing.status).toBe('rejected');
-    expect(editedRejected.body.listing.rejectionReason).toBe(`Review ${runId}`);
+    expect(editedRejected.body.listing.rejectionReason).toBe(
+      'Review [redacted value]'
+    );
     const resubmitted = await withCsrf(
       request(app).post(`/api/listings/${rejectedId}/submit`),
       sellerA
@@ -608,7 +595,7 @@ integrationDescribe('Phase 2 real Neon integration', () => {
     for (const item of publishedList.body.listings) {
       expect(item).not.toHaveProperty('sellerId');
       expect(item).not.toHaveProperty('seller_id');
-      expect(item).not.toHaveProperty('status');
+      expect(item.status).toBe('published');
       expect(item).not.toHaveProperty('rejectionReason');
       expect(item).not.toHaveProperty('rejection_reason');
     }

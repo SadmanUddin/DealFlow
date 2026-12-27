@@ -94,8 +94,9 @@ export function SaveSearchForm({
           </label>
         </div>
         <p className="text-sm text-ink-soft">
-          Email Off keeps in-app alerts enabled. The listing status email
-          setting in your account also controls delivery.
+          Email frequency controls email delivery. In-app alerts stay enabled
+          when email is off. Your account’s listing status email preference also
+          applies.
         </p>
         <label className="flex items-center gap-2 text-sm">
           <input

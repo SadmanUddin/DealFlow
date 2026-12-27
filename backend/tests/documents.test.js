@@ -428,3 +428,38 @@ it('keeps newly quarantined uploads inaccessible to both participants', async ()
     expect(download.status).toBe(404);
   }
 });
+
+it('does not grant administrators access to unrelated scanned private documents', async () => {
+  const email = 'moderator@documents.test';
+  await createUser('buyer', email);
+  mock.databaseState.users.find(user => user.email === email).role = 'admin';
+  const signIn = await request(app)
+    .post('/api/auth/sign-in')
+    .send({ email, password });
+  expect(signIn.status).toBe(200);
+  const admin = credentials(signIn);
+  const uploaded = await upload(buyer);
+  expect(uploaded.status).toBe(201);
+  const document = mock.databaseState.conversation_documents.find(
+    row => row.id === uploaded.body.document.id
+  );
+  document.status = 'available';
+  document.scanned_at = new Date();
+  failStorageDownload = true;
+  expect(
+    (
+      await request(app)
+        .get(`/api/conversations/${conversationId}/documents`)
+        .set('Cookie', admin.cookie)
+    ).status
+  ).toBe(404);
+  expect(
+    (
+      await request(app)
+        .get(
+          `/api/conversations/${conversationId}/documents/${document.id}/download`
+        )
+        .set('Cookie', admin.cookie)
+    ).status
+  ).toBe(404);
+});

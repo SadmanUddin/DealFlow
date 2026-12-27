@@ -127,7 +127,7 @@ export function AdminUserDetailPage() {
       ) : null}
       {query.data ? (
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
-          <section className="rounded-2xl border border-line bg-white p-5 shadow-none sm:p-7">
+          <section className="rounded-xl border border-line bg-white p-5 shadow-none sm:p-7">
             <div className="flex items-start gap-4 border-b border-line pb-5">
               <span className="grid size-12 shrink-0 place-items-center rounded-full bg-mist text-emerald-900">
                 <UserRound aria-hidden="true" size={21} />
@@ -171,7 +171,7 @@ export function AdminUserDetailPage() {
             </dl>
             {!target?.isActive && target?.suspensionReason ? (
               <div className="mt-6 rounded-xl border border-rose-200 bg-rose-50 p-4">
-                <p className="text-xs font-semibold uppercase tracking-wide text-rose-900">
+                <p className="text-xs font-medium text-rose-900">
                   Suspension reason
                 </p>
                 <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-rose-950">
@@ -180,7 +180,7 @@ export function AdminUserDetailPage() {
               </div>
             ) : null}
           </section>
-          <aside className="h-fit rounded-2xl border border-line bg-white p-5 sm:p-6">
+          <aside className="h-fit rounded-xl border border-line bg-white p-5 sm:p-6">
             <div className="flex items-center gap-2">
               <ShieldCheck
                 aria-hidden="true"

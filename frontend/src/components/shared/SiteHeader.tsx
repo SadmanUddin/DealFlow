@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, Menu, X } from "lucide-react";
 import { Link, NavLink, useNavigate } from "react-router";
 import { Button } from "@/components/ui/button";
@@ -14,8 +14,7 @@ const navigation = [
 ];
 
 const publicNavigation = [
-  navigation[0],
-  navigation[3],
+  ...navigation,
   { label: "Why DealFlow", href: "/#benefits" },
 ];
 
@@ -27,7 +26,7 @@ function NavigationLinks({
   onNavigate?: () => void;
 }) {
   const base =
-    "inline-flex min-h-11 items-center rounded-lg px-2.5 text-sm font-medium text-ink-soft transition hover:bg-mist hover:text-ink [&.active]:bg-mist [&.active]:font-semibold [&.active]:text-forest";
+    "inline-flex min-h-11 items-center rounded-lg px-2.5 text-sm font-medium text-ink-soft transition-colors hover:bg-mist hover:text-ink [&.active]:bg-mist [&.active]:font-semibold [&.active]:text-forest";
   return (floating ? publicNavigation : navigation).map(({ label, href }) =>
     href.includes("#") && floating ? (
       <Link className={base} key={href} to={href} onClick={onNavigate}>
@@ -45,7 +44,13 @@ function NavigationLinks({
   );
 }
 
-export function SiteHeader({ floating = false }: { floating?: boolean }) {
+export function SiteHeader({
+  floating = false,
+  workspace = false,
+}: {
+  floating?: boolean;
+  workspace?: boolean;
+}) {
   const { user, isLoading, isSigningOut, logout } = useAuth();
   const navigate = useNavigate();
   const [logoutOpen, setLogoutOpen] = useState(false);
@@ -53,13 +58,24 @@ export function SiteHeader({ floating = false }: { floating?: boolean }) {
   const menuButton = useRef<HTMLButtonElement>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
 
+  useEffect(() => {
+    if (!mobileOpen || logoutOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      setMobileOpen(false);
+      menuButton.current?.focus();
+    };
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [mobileOpen, logoutOpen]);
+
   const handleLogout = async () => {
     setLogoutError("");
     try {
       await logout();
       setLogoutOpen(false);
       setMobileOpen(false);
-      navigate("/marketplace", { replace: true });
+      navigate("/marketplace", { replace: true, flushSync: true });
     } catch {
       setLogoutError(
         "Sign out could not be confirmed. Your session may still be active. Please try again.",
@@ -73,20 +89,14 @@ export function SiteHeader({ floating = false }: { floating?: boolean }) {
         className={
           floating
             ? "public-header sticky z-30"
-            : "sticky top-0 z-30 border-b border-line bg-ivory/95 backdrop-blur-xl"
+            : "sticky top-0 z-30 border-b border-line bg-white"
         }
-        onKeyDown={(event) => {
-          if (event.key === "Escape" && mobileOpen) {
-            setMobileOpen(false);
-            menuButton.current?.focus();
-          }
-        }}
       >
         <div
           className={
             floating
               ? "public-header-bar"
-              : "page-container flex h-16 items-center justify-between gap-3 lg:h-[4.75rem]"
+              : "page-container flex h-16 items-center justify-between gap-3 lg:h-16"
           }
         >
           <Link
@@ -111,7 +121,7 @@ export function SiteHeader({ floating = false }: { floating?: boolean }) {
 
           <nav
             aria-label="Main navigation"
-            className="hidden items-center gap-2 lg:flex"
+            className={`hidden items-center gap-1 ${workspace ? "2xl:flex" : "xl:flex"}`}
           >
             <NavigationLinks floating={floating} />
           </nav>
@@ -127,7 +137,7 @@ export function SiteHeader({ floating = false }: { floating?: boolean }) {
             ) : user ? (
               <>
                 <NavLink
-                  className="hidden rounded-lg px-3 py-2 text-sm font-semibold text-navy-950 transition hover:bg-mist sm:inline-flex"
+                  className="hidden rounded-lg px-3 py-2 text-sm font-semibold text-navy-950 transition-colors hover:bg-mist sm:inline-flex"
                   to={`/${user.role}`}
                 >
                   My workspace
@@ -147,7 +157,7 @@ export function SiteHeader({ floating = false }: { floating?: boolean }) {
             ) : (
               <>
                 <NavLink
-                  className={`rounded-lg px-2 py-2 text-sm font-medium text-ink-soft transition hover:text-navy-950 sm:px-3 ${floating ? "hidden sm:inline-flex" : ""}`}
+                  className={`rounded-lg px-2 py-2 text-sm font-medium text-ink-soft transition-colors hover:text-navy-950 sm:px-3 ${floating ? "hidden sm:inline-flex" : ""}`}
                   to="/login"
                 >
                   Sign in
@@ -181,7 +191,7 @@ export function SiteHeader({ floating = false }: { floating?: boolean }) {
               aria-label={
                 mobileOpen ? "Close navigation menu" : "Open navigation menu"
               }
-              className="grid size-11 place-items-center rounded-lg text-navy-950 transition hover:bg-mist focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-emerald-700/20 lg:hidden"
+              className={`grid size-11 place-items-center rounded-lg text-navy-950 transition-colors hover:bg-mist ${workspace ? "2xl:hidden" : "xl:hidden"}`}
               onClick={() => setMobileOpen((open) => !open)}
               type="button"
               aria-controls={
@@ -202,8 +212,8 @@ export function SiteHeader({ floating = false }: { floating?: boolean }) {
             id="public-mobile-navigation"
             className={
               floating
-                ? "public-header-menu lg:hidden"
-                : "border-t border-line bg-white px-5 py-3 lg:hidden"
+                ? `public-header-menu ${workspace ? "2xl:hidden" : "xl:hidden"}`
+                : `border-t border-line bg-white px-5 py-3 ${workspace ? "2xl:hidden" : "xl:hidden"}`
             }
           >
             <div className="page-container flex flex-col items-start gap-1">

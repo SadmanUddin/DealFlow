@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 const content = {
   buyers: {
     label: "For buyers",
-    title: "Find the right business to own.",
+    title: "Find the right business to own",
     description:
       "Compare opportunities, ask owners the questions that matter, and keep the details of each negotiation in one place.",
     photo: "buyers",
@@ -40,7 +40,7 @@ const content = {
   },
   sellers: {
     label: "For sellers",
-    title: "Present your business and manage buyer interest.",
+    title: "Present your business and manage buyer interest",
     description:
       "Give prospective buyers a clear picture of the business you’ve built. Keep inquiries, offers, and deal documents organized as you move toward a sale.",
     photo: "sellers",
@@ -80,7 +80,7 @@ export function AudienceLandingPage({
         <div className="page-container grid gap-8 py-12 lg:grid-cols-[1fr_1.05fr] lg:items-center lg:py-16">
           <div>
             <p className="eyebrow text-champagne">{page.label}</p>
-            <h1 className="editorial-title mt-5 max-w-[14ch] text-[clamp(3rem,6vw,6rem)]">
+            <h1 className="editorial-title mt-5 max-w-[14ch] text-[clamp(2.25rem,5vw,4.5rem)]">
               {page.title}
             </h1>
             <p className="mt-5 max-w-[38ch] text-base leading-7 text-white/85 sm:text-lg">
@@ -100,7 +100,7 @@ export function AudienceLandingPage({
             </div>
           </div>
           <img
-            className="aspect-[4/3] w-full rounded-2xl object-cover"
+            className="aspect-[4/3] w-full rounded-xl object-cover"
             src={`/images/editorial/${page.photo}.webp`}
             alt={page.alt}
             width="1000"
@@ -112,14 +112,14 @@ export function AudienceLandingPage({
       <section className="section-space" aria-labelledby="audience-workflow">
         <div className="page-container">
           <h2
-            className="editorial-title text-4xl sm:text-6xl"
+            className="editorial-title text-4xl sm:text-5xl"
             id="audience-workflow"
           >
             {audience === "buyers"
               ? "Your path to an acquisition"
               : "From listing to sale"}
           </h2>
-          <ol className="mt-8 grid gap-px overflow-hidden rounded-2xl border border-line bg-line md:grid-cols-3">
+          <ol className="mt-8 grid gap-px overflow-hidden rounded-xl border border-line bg-line md:grid-cols-3">
             {page.steps.map(({ icon: Icon, title, text }) => (
               <li className="bg-white p-5 sm:p-7" key={title}>
                 <span className="grid size-10 place-items-center rounded-lg bg-mist text-forest">

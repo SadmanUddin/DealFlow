@@ -82,9 +82,9 @@ export function BuyerOffersPage() {
     const needle = dealSearch.trim().toLocaleLowerCase();
     if (!needle) return deals;
     return deals.filter((deal) =>
-      `deal ${deal.id} business ${deal.listing_id} ${deal.status}`.includes(
-        needle,
-      ),
+      `deal ${deal.id} business ${deal.listing_id} ${deal.listing_title ?? ""} ${deal.buyer_name ?? ""} ${deal.seller_name ?? ""} ${deal.status}`
+        .toLocaleLowerCase()
+        .includes(needle),
     );
   }, [dealSearch, deals]);
   const offers = offersQuery.data?.offers ?? [];
@@ -193,13 +193,21 @@ export function BuyerOffersPage() {
                 value={dealSearch}
               />
             </label>
-            <nav aria-label="Deals with offers" className="space-y-1">
+            <nav
+              aria-label="Deals with offers"
+              className="max-h-80 space-y-1 overflow-y-auto xl:max-h-[38rem]"
+            >
+              {!filteredDeals.length && (
+                <p className="p-3 text-sm text-ink-soft" role="status">
+                  No deals match this search
+                </p>
+              )}
               {filteredDeals.map((deal) => (
                 <button
                   aria-current={
                     selectedDeal?.id === deal.id ? "true" : undefined
                   }
-                  className={`w-full rounded-lg border p-3 text-left transition ${selectedDeal?.id === deal.id ? "border-emerald-700/20 bg-emerald-50" : "border-transparent hover:bg-[#F7F9F7]"}`}
+                  className={`w-full rounded-lg border p-3 text-left transition-colors ${selectedDeal?.id === deal.id ? "border-emerald-700/20 bg-emerald-50" : "border-transparent hover:bg-[#F7F9F7]"}`}
                   key={deal.id}
                   onClick={() => {
                     setNotice("");
@@ -214,7 +222,7 @@ export function BuyerOffersPage() {
                     </span>
                     <StatusBadge status={deal.status} />
                   </span>
-                  <span className="mt-1.5 block text-[0.68rem] text-ink-soft">
+                  <span className="mt-1.5 block text-xs text-ink-soft">
                     {deal.buyer_name ?? "Buyer"} ·{" "}
                     {deal.seller_name ?? "Seller"}
                   </span>
@@ -222,7 +230,7 @@ export function BuyerOffersPage() {
               ))}
             </nav>
             {dealsQuery.data.pagination.total > deals.length ? (
-              <p className="mt-3 text-[0.65rem] leading-5 text-ink-faint">
+              <p className="mt-3 text-xs leading-5 text-ink-faint">
                 Showing the 100 most recently updated deals. Open the deal list
                 to review the full page set.
               </p>
@@ -357,6 +365,8 @@ export function BuyerOffersPage() {
                   />
                   {!currentPending || incomingOffer ? (
                     <OfferComposer
+                      key={`${selectedDeal.id}-${incomingOffer?.id ?? "new"}`}
+                      confirmBeforeSubmit
                       askingPrice={
                         listingQuery.data?.askingPrice == null
                           ? null

@@ -72,7 +72,7 @@ export function AuthLayout({
         >
           <Link
             aria-label="DealFlow home"
-            className="inline-flex items-center gap-2 rounded-lg text-xl font-semibold tracking-[-0.055em] text-navy-950 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-800"
+            className="inline-flex items-center gap-2 rounded-lg text-xl font-semibold tracking-[-0.02em] text-navy-950 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-800"
             to="/"
           >
             <img
@@ -98,7 +98,7 @@ export function AuthLayout({
         </div>
       </div>
       <aside className="hidden min-w-0 p-4 pl-0 lg:block">
-        <div className="sticky top-4 isolate flex min-h-[calc(100dvh-2rem)] items-end overflow-hidden rounded-[2rem] bg-[#142b27] p-10 xl:p-14">
+        <div className="sticky top-4 isolate flex min-h-[calc(100dvh-2rem)] items-end overflow-hidden rounded-xl bg-[#142b27] p-10 xl:p-14">
           <img
             alt={alt}
             className="absolute inset-0 -z-20 size-full object-cover object-center"
@@ -116,7 +116,7 @@ export function AuthLayout({
             <span className="mb-5 inline-grid size-11 place-items-center rounded-full border border-white/35 bg-[#102522]/65">
               <Icon aria-hidden="true" size={20} />
             </span>
-            <p className="font-display text-5xl leading-[1.02] tracking-[-0.035em] xl:text-6xl">
+            <p className="font-display text-4xl leading-[1.08] tracking-[-0.025em] xl:text-5xl">
               {title}
             </p>
             <p className="mt-5 max-w-sm text-base leading-7 text-white/90">

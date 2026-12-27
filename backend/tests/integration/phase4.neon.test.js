@@ -1,3 +1,7 @@
+import {
+  assertCurrentTestSchema,
+  verifyRegisteredTestUser,
+} from './helpers/current-schema.js';
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -71,8 +75,16 @@ const signUp = async (email, role) => {
   const response = await request(app)
     .post('/api/auth/sign-up')
     .send({ name: `Phase 4 ${role}`, email, password, role });
-  expect(response.status).toBe(201);
-  return credentials(response);
+  expect(response.status).toBe(202);
+  expect(response.headers['set-cookie']).toBeUndefined();
+  for (const field of ['user', 'csrfToken', 'verificationToken'])
+    expect(response.body).not.toHaveProperty(field);
+  await verifyRegisteredTestUser(sql, app, email);
+  const login = await request(app)
+    .post('/api/auth/sign-in')
+    .send({ email, password });
+  expect(login.status).toBe(200);
+  return credentials(login);
 };
 const createListing = async (sellerUser, status, suffix) => {
   const [row] = await sql`
@@ -106,6 +118,7 @@ const sendMessage = async (user, conversationId, content) => {
 
 const cleanup = async () => {
   if (!sql) return;
+  await sql`delete from public.outbox_events where payload->>'email' = any(${testEmails})`;
   for (const email of testEmails) {
     await sql`delete from public.users where email = ${email}`;
   }
@@ -149,8 +162,8 @@ describe('Phase 4 Neon conversations and messaging', () => {
         'TEST_DATABASE_URL URL target failed the Neon safety guard'
       );
     }
-    sql = neon(testUrl);
-    const [identity] = await sql`
+    const candidateSql = neon(testUrl);
+    const [identity] = await candidateSql`
       select current_database() as database_name,
              current_user as database_role,
              current_setting(${'neon.project_id'}, true) as project_id,
@@ -166,6 +179,8 @@ describe('Phase 4 Neon conversations and messaging', () => {
         'TEST_DATABASE_URL Neon identity failed the safety guard'
       );
     }
+    await assertCurrentTestSchema(candidateSql);
+    sql = candidateSql;
     const migrations = await sql`
       select id::text as id, created_at::text as created_at
       from drizzle.__drizzle_migrations order by created_at

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useSearchDraft } from "@/components/shared/useSearchDraft";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
@@ -25,9 +25,9 @@ export function AdminAuditPage() {
   )
     ? (params.get("targetType") as (typeof targetTypes)[number])
     : "all";
-  const [actionInput, setActionInput] = useState(action);
-  const [targetInput, setTargetInput] = useState(targetId);
-  const [actorInput, setActorInput] = useState(actorId);
+  const [actionInput, setActionInput] = useSearchDraft(action);
+  const [targetInput, setTargetInput] = useSearchDraft(targetId);
+  const [actorInput, setActorInput] = useSearchDraft(actorId);
   const query = useQuery({
     queryKey: [
       "admin",
@@ -187,7 +187,7 @@ export function AdminAuditPage() {
                             .replaceAll(".", " ")
                             .replaceAll("_", " ")}
                         </h3>
-                        <span className="rounded bg-mist px-2 py-0.5 text-[0.65rem] font-medium capitalize text-ink-soft">
+                        <span className="rounded bg-mist px-2 py-0.5 text-xs font-medium capitalize text-ink-soft">
                           {entry.targetType} #{entry.targetId}
                         </span>
                       </div>

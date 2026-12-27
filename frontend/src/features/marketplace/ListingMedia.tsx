@@ -69,17 +69,13 @@ export function ListingMedia({
 
   return (
     <div
-      className={`absolute inset-0 grid place-items-center overflow-hidden ${theme.colors}`}
+      className={`absolute inset-0 grid place-items-center overflow-hidden bg-mist text-ink-faint`}
     >
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-[linear-gradient(to_right,currentColor_1px,transparent_1px),linear-gradient(to_bottom,currentColor_1px,transparent_1px)] bg-[size:24px_24px] opacity-[0.10]"
-      />
-      <div
-        aria-hidden="true"
-        className="grid size-20 place-items-center rounded-full border border-current/25 bg-white/25 sm:size-24"
+        className="grid size-12 place-items-center rounded-lg sm:size-16"
       >
-        <Icon size={36} strokeWidth={1.3} />
+        <Icon size={28} strokeWidth={1.3} />
       </div>
       <span className="absolute right-3 bottom-3 rounded-md bg-white/70 px-2 py-1 text-xs font-medium">
         No photo provided

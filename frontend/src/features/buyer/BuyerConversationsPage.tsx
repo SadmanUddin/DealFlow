@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useDesktopLayout } from "@/components/shared/useDesktopLayout";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   useInfiniteQuery,
   useMutation,
-  useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
 import { Link, useLocation, useSearchParams } from "react-router";
-import { Send } from "lucide-react";
+import { ArrowLeft, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/shared/ErrorState";
 import {
@@ -40,27 +40,56 @@ function ConversationInboxPage({ role }: { role: "buyer" | "seller" }) {
   const location = useLocation();
   const notice = (location.state as { notice?: string } | null)?.notice;
   const [params, setParams] = useSearchParams();
-  const [content, setContent] = useState("");
+  const [drafts, setDrafts] = useState<Record<number, string>>({});
   const [error, setError] = useState("");
-  const conversationsQuery = useQuery({
+  const conversationsQuery = useInfiniteQuery({
     queryKey: ["workspace", "conversations", role, 1, 100],
-    queryFn: () => listConversations(1, 100),
+    queryFn: ({ pageParam }) => listConversations(pageParam, 100),
+    initialPageParam: 1,
+    getNextPageParam: (last) =>
+      last.pagination.page < last.pagination.totalPages
+        ? last.pagination.page + 1
+        : undefined,
     staleTime: 15_000,
   });
-  const conversations = conversationsQuery.data?.conversations ?? [];
+  const conversations =
+    conversationsQuery.data?.pages.flatMap((page) => page.conversations) ?? [];
   const requestedId = Number(params.get("conversation"));
-  const active =
-    conversations.find((item) => item.id === requestedId) ?? conversations[0];
+  const desktop = useDesktopLayout();
+  const threadVisible = desktop || Boolean(params.get("conversation"));
+  const threadTitle = useRef<HTMLHeadingElement>(null);
+  const active = requestedId
+    ? conversations.find((item) => item.id === requestedId)
+    : conversations[0];
   const activeId = active?.id;
+  const { hasNextPage, isFetchingNextPage, fetchNextPage, isError } =
+    conversationsQuery;
   useEffect(() => {
-    if (activeId && activeId !== requestedId)
-      setParams({ conversation: String(activeId) }, { replace: true });
-  }, [active, activeId, requestedId, setParams]);
+    if (
+      requestedId > 0 &&
+      !activeId &&
+      !isError &&
+      hasNextPage &&
+      !isFetchingNextPage
+    )
+      void fetchNextPage();
+  }, [
+    requestedId,
+    activeId,
+    isError,
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+  ]);
+  const content = activeId ? (drafts[activeId] ?? "") : "";
+  const setContent = (value: string) => {
+    if (activeId) setDrafts((current) => ({ ...current, [activeId]: value }));
+  };
   const messagesQuery = useInfiniteQuery({
     queryKey: ["conversations", active?.id, "messages"],
     queryFn: ({ pageParam }) =>
       listConversationMessages(active!.id, 50, pageParam ?? undefined),
-    enabled: Boolean(active),
+    enabled: Boolean(active && threadVisible),
     initialPageParam: null as string | null,
     getNextPageParam: (last) =>
       last.pagination.hasMore ? last.pagination.nextCursor : undefined,
@@ -70,13 +99,19 @@ function ConversationInboxPage({ role }: { role: "buyer" | "seller" }) {
     [messagesQuery.data?.pages],
   );
   const sendMutation = useMutation({
-    mutationFn: (text: string) => sendConversationMessage(active!.id, text),
-    onSuccess: async () => {
-      setContent("");
+    mutationFn: ({
+      conversationId,
+      text,
+    }: {
+      conversationId: number;
+      text: string;
+    }) => sendConversationMessage(conversationId, text),
+    onSuccess: async (_message, { conversationId }) => {
+      setDrafts((current) => ({ ...current, [conversationId]: "" }));
       setError("");
       await Promise.all([
         client.invalidateQueries({
-          queryKey: ["conversations", active?.id, "messages"],
+          queryKey: ["conversations", conversationId, "messages"],
         }),
         client.invalidateQueries({
           queryKey: ["workspace", "conversations", role],
@@ -86,15 +121,15 @@ function ConversationInboxPage({ role }: { role: "buyer" | "seller" }) {
     onError: (reason) => setError(toApiError(reason).message),
   });
   useEffect(() => {
-    if (!activeId) return;
+    if (!activeId || !threadVisible) return;
     void markConversationRead(activeId)
       .then(({ readCount }) => {
-        const cached = client.getQueryData<
-          Awaited<ReturnType<typeof listConversations>>
-        >(["workspace", "conversations", role, 1, 100]);
-        const cachedUnread = cached?.conversations.some(
-          (item) => item.id === activeId && item.unreadCount > 0,
-        );
+        const cached = client.getQueryData<{
+          pages: Awaited<ReturnType<typeof listConversations>>[];
+        }>(["workspace", "conversations", role, 1, 100]);
+        const cachedUnread = cached?.pages
+          .flatMap((page) => page.conversations)
+          .some((item) => item.id === activeId && item.unreadCount > 0);
         if (readCount > 0 || cachedUnread) {
           return client.invalidateQueries({
             queryKey: ["workspace", "conversations", role],
@@ -102,11 +137,16 @@ function ConversationInboxPage({ role }: { role: "buyer" | "seller" }) {
         }
       })
       .catch((reason) => setError(toApiError(reason).message));
-  }, [activeId, client, role]);
+  }, [activeId, client, role, threadVisible]);
+  useEffect(() => {
+    if (!desktop && requestedId && activeId)
+      threadTitle.current?.focus({ preventScroll: true });
+  }, [desktop, requestedId, activeId]);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const text = content.trim();
-    if (text && !sendMutation.isPending) sendMutation.mutate(text);
+    if (text && activeId && !sendMutation.isPending)
+      sendMutation.mutate({ conversationId: activeId, text });
   };
 
   return (
@@ -144,7 +184,7 @@ function ConversationInboxPage({ role }: { role: "buyer" | "seller" }) {
           onRetry={() => void conversationsQuery.refetch()}
         />
       ) : null}
-      {conversationsQuery.data && !conversations.length ? (
+      {conversationsQuery.isSuccess && !conversations.length ? (
         <SectionCard>
           <WorkspaceEmpty
             title="No conversations yet"
@@ -163,13 +203,35 @@ function ConversationInboxPage({ role }: { role: "buyer" | "seller" }) {
           />
         </SectionCard>
       ) : null}
+      {conversationsQuery.isSuccess &&
+        requestedId > 0 &&
+        !active &&
+        !conversationsQuery.hasNextPage && (
+          <WorkspaceEmpty
+            title="Conversation not in this view"
+            description="Choose a conversation from your inbox to continue."
+            action={
+              <Button variant="outline" onClick={() => setParams({})}>
+                Return to inbox
+              </Button>
+            }
+          />
+        )}
+      {requestedId > 0 && !active && !isError && hasNextPage && (
+        <p role="status" className="py-4 text-sm text-ink-soft">
+          Finding your conversation…
+        </p>
+      )}
       {active ? (
-        <div className="grid min-h-[32rem] min-w-0 grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(12rem,0.38fr)_minmax(0,1fr)]">
-          <SectionCard className="min-w-0 p-2 sm:p-2">
+        <div
+          className="conversation-layout min-w-0"
+          data-thread={Boolean(params.get("conversation"))}
+        >
+          <SectionCard className="conversation-list min-w-0 p-2">
             <h2 className="border-b border-line px-3 py-3 text-sm font-semibold">
               Your conversations
             </h2>
-            <ul className="mt-2 max-h-64 space-y-1 overflow-auto lg:max-h-[33rem]">
+            <ul className="mt-2 max-h-[65dvh] space-y-1 overflow-auto md:max-h-[36rem]">
               {conversations.map((item) => (
                 <li key={item.id}>
                   <button
@@ -196,7 +258,7 @@ function ConversationInboxPage({ role }: { role: "buyer" | "seller" }) {
                       {item.latestMessage ?? "No messages yet"}
                     </span>
                     {item.latestMessageAt ? (
-                      <time className="mt-1 block text-[0.68rem] text-ink-faint">
+                      <time className="mt-1 block text-xs text-ink-faint">
                         {dateLabel(item.latestMessageAt)}
                       </time>
                     ) : null}
@@ -204,10 +266,33 @@ function ConversationInboxPage({ role }: { role: "buyer" | "seller" }) {
                 </li>
               ))}
             </ul>
+            {conversationsQuery.hasNextPage && (
+              <Button
+                variant="ghost"
+                className="mt-2"
+                disabled={conversationsQuery.isFetchingNextPage}
+                onClick={() => void conversationsQuery.fetchNextPage()}
+              >
+                {conversationsQuery.isFetchingNextPage
+                  ? "Loading conversations…"
+                  : "Load more conversations"}
+              </Button>
+            )}
           </SectionCard>
-          <SectionCard className="flex min-h-[30rem] min-w-0 flex-col">
+          <SectionCard className="conversation-thread min-w-0 flex-col">
+            <Button
+              className="mb-4 self-start md:hidden"
+              variant="ghost"
+              onClick={() => setParams({})}
+            >
+              <ArrowLeft size={16} aria-hidden="true" /> All conversations
+            </Button>
             <div className="border-b border-line pb-4">
-              <h2 className="break-words text-lg font-semibold">
+              <h2
+                ref={threadTitle}
+                tabIndex={-1}
+                className="break-words text-lg font-semibold"
+              >
                 {active.listingTitle}
               </h2>
               <p className="mt-1 text-xs text-ink-soft">
@@ -245,19 +330,20 @@ function ConversationInboxPage({ role }: { role: "buyer" | "seller" }) {
                 disabled={messagesQuery.isFetchingNextPage}
                 onClick={() => void messagesQuery.fetchNextPage()}
               >
-                Load older messages
+                Load more messages
               </Button>
             ) : null}
             <ol
+              tabIndex={0}
               aria-label="Conversation messages"
-              className="my-4 flex-1 space-y-3 overflow-y-auto lg:max-h-[28rem]"
+              className="my-4 flex-1 space-y-3 overflow-y-auto md:max-h-[28rem]"
             >
               {messages.map((message) => (
                 <li
                   key={message.id}
-                  className={`max-w-[88%] rounded-2xl border border-line px-4 py-3 ${message.senderId === user?.id ? "ml-auto rounded-br-sm border-emerald-100 bg-emerald-50" : "rounded-bl-sm bg-paper"}`}
+                  className={`max-w-[88%] rounded-xl border border-line px-4 py-3 ${message.senderId === user?.id ? "ml-auto rounded-br-sm border-emerald-100 bg-emerald-50" : "rounded-bl-sm bg-paper"}`}
                 >
-                  <p className="mb-1 text-[0.68rem] font-semibold text-ink-soft">
+                  <p className="mb-1 text-xs font-semibold text-ink-soft">
                     {message.senderId === user?.id
                       ? "You"
                       : (message.senderName ??
@@ -271,7 +357,7 @@ function ConversationInboxPage({ role }: { role: "buyer" | "seller" }) {
                 </li>
               ))}
             </ol>
-            {!messages.length && !messagesQuery.isPending ? (
+            {!messages.length && messagesQuery.isSuccess ? (
               <p className="my-4 text-sm text-ink-soft">
                 No messages yet. Send{" "}
                 {role === "buyer" ? "the seller" : "the buyer"} a message to

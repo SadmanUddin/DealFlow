@@ -21,15 +21,14 @@ export function HeroSection() {
       <div className="page-container dealflow-hero-layout">
         <div className="dealflow-hero-copy">
           <h1 id="homepage-title" className="dealflow-hero-title">
-            <span className="block">Your next business.</span>{" "}
+            <span className="block">Find your next business.</span>{" "}
             <span className="dealflow-hero-phrase block">
               <span>Your</span> <span>next</span> <span>chapter.</span>
             </span>
           </h1>
           <p className="dealflow-hero-description">
-            Discover businesses worth acquiring. Connect directly with owners,
-            evaluate opportunities, and manage your entire acquisition journey
-            in one secure platform.
+            Compare businesses for sale, speak directly with owners, and manage
+            offers, due diligence and closing in your acquisition workspace.
           </p>
           <div className="dealflow-hero-actions">
             <Link className="dealflow-cta" to="/marketplace">

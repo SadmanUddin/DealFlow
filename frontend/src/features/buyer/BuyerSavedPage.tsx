@@ -103,18 +103,18 @@ export function BuyerSavedPage() {
         </p>
       ) : null}
 
-      <div className="mb-5 grid gap-3 rounded-2xl border border-line bg-white p-3 shadow-none sm:grid-cols-[minmax(0,1fr)_minmax(11rem,0.7fr)_auto] sm:items-center">
-        <label className="flex h-11 items-center gap-2.5 rounded-lg border border-line px-3 text-ink-soft focus-within:border-emerald-600 focus-within:ring-4 focus-within:ring-emerald-500/10">
-          <Search aria-hidden="true" size={16} />
+      <div className="mb-5 grid grid-cols-1 gap-3 rounded-xl border border-line bg-white p-3 shadow-none sm:grid-cols-[minmax(0,1fr)_minmax(11rem,0.7fr)_auto] sm:items-center">
+        <label className="flex h-11 min-w-0 items-center gap-2.5 rounded-lg border border-line px-3 text-ink-soft focus-within:border-emerald-600 focus-within:ring-4 focus-within:ring-emerald-500/10">
+          <Search aria-hidden="true" className="shrink-0" size={16} />
           <input
             aria-label="Search saved businesses"
-            className="w-full bg-transparent text-sm text-navy-950 outline-none placeholder:text-ink-faint"
+            className="min-w-0 flex-1 bg-transparent text-sm text-navy-950 outline-none placeholder:text-ink-faint"
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Name, description, or location"
             value={search}
           />
         </label>
-        <label className="flex h-11 items-center gap-2 rounded-lg border border-line px-3 text-xs font-semibold text-ink-soft focus-within:border-emerald-600">
+        <label className="flex h-11 min-w-0 items-center gap-2 rounded-lg border border-line px-3 text-xs font-semibold text-ink-soft focus-within:border-emerald-600">
           Industry
           <input
             aria-label="Filter saved businesses by industry"
@@ -146,7 +146,7 @@ export function BuyerSavedPage() {
         >
           {Array.from({ length: 6 }, (_, index) => (
             <div
-              className="h-[22rem] animate-pulse rounded-2xl bg-mist"
+              className="h-[22rem] animate-pulse rounded-xl bg-mist"
               key={index}
             />
           ))}
@@ -174,7 +174,10 @@ export function BuyerSavedPage() {
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {filtered.map((favorite) => (
               <div className="relative" key={favorite.id}>
-                <ListingCard listing={toPublicListing(favorite)} />
+                <ListingCard
+                  financialsAvailable={false}
+                  listing={toPublicListing(favorite)}
+                />
                 <Button
                   aria-label={`Remove ${favorite.title} from saved businesses`}
                   className="absolute right-3 top-3 z-10 border-white bg-white/95 shadow-sm"
@@ -223,7 +226,7 @@ export function BuyerSavedPage() {
         </>
       ) : null}
       {query.data && !filtered.length ? (
-        <div className="rounded-2xl border border-line bg-white p-5">
+        <div className="rounded-xl border border-line bg-white p-5">
           {records.length ? (
             <WorkspaceEmpty
               action={

@@ -19,11 +19,13 @@
   --color-brand-emerald: #10b981;
   --color-soft-mint: #f7f6f0;
   --color-paper: #f7f6f0;
-  --color-mist: #eeefe8;
-  --color-line: #dedfd5;
+  --color-workspace: #f7f8f8;
+  --color-mist: #eef0ed;
+  --color-line: #dce1dc;
+  --color-control: #87958f;
   --color-ink: #0b1f36;
-  --color-ink-soft: #4e6057;
-  --color-ink-faint: #5d6c63;
+  --color-ink-soft: #495c55;
+  --color-ink-faint: #5b6b63;
   --color-navy-50: #eef3f7;
   --color-navy-100: #dce7ef;
   --color-navy-800: #173b56;
@@ -33,13 +35,16 @@
   --color-emerald-100: #d8eee1;
   --color-emerald-200: #b4dcc5;
   --color-emerald-300: #85c4a2;
-  --color-emerald-500: #10b981;
-  --color-emerald-600: #059669;
-  --color-emerald-700: #267052;
+  --color-emerald-500: #267052;
+  --color-emerald-600: #216047;
+  --color-emerald-700: #216047;
   --color-emerald-800: #216047;
   --color-emerald-900: #144735;
-  --shadow-soft: 0 1px 2px rgb(16 38 57 / 4%), 0 8px 26px rgb(16 38 57 / 4%);
-  --shadow-card: 0 18px 48px -28px rgb(16 38 57 / 28%);
+  --shadow-soft: 0 1px 2px rgb(11 31 54 / 4%);
+  --shadow-card: 0 8px 24px rgb(11 31 54 / 6%);
+  --color-positive: #216047;
+  --color-warning: #855012;
+  --color-negative: #a52e38;
 }
 
 :root {
@@ -51,7 +56,7 @@
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   font-optical-sizing: auto;
-  scroll-behavior: smooth;
+  scroll-behavior: auto;
 }
 
 body {
@@ -78,20 +83,19 @@ a {
 .brand-lockup {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.5rem;
   color: #0b1f36;
 }
 
 .eyebrow {
   font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.15em;
-  line-height: 1.4;
-  text-transform: uppercase;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.5;
 }
 
 .section-space {
-  padding-block: clamp(3.5rem, 6.5vw, 6rem);
+  padding-block: clamp(3rem, 6vw, 5rem);
 }
 
 .section-heading {
@@ -135,6 +139,149 @@ a {
 .editorial-title {
   font-family: var(--font-display);
   font-weight: 475;
-  letter-spacing: -0.045em;
-  line-height: 0.98;
+  letter-spacing: -0.025em;
+  line-height: 1.08;
+}
+
+/* Part of unslop by Damir Sokolovsky (@heydamir), CC BY 4.0. */
+:where(h1, h2, h3, h4, p, dd, dt, a, button) {
+  overflow-wrap: anywhere;
+}
+
+:where(input, select, textarea) {
+  font: inherit;
+  accent-color: var(--color-forest);
+}
+
+:where(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+    select,
+    textarea
+  ):not([aria-invalid="true"]):not(:focus) {
+  border-color: var(--color-control);
+}
+
+:where(a, button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--color-forest);
+  outline-offset: 3px;
+}
+
+:where(button, select, summary, a[href]) {
+  touch-action: manipulation;
+}
+button:not(:disabled),
+select:not(:disabled) {
+  cursor: pointer;
+}
+:where(button, input, select, textarea):disabled {
+  cursor: not-allowed;
+}
+:where(input, select, textarea)[aria-invalid="true"] {
+  border-color: var(--color-negative);
+}
+:where(dd, time, progress) {
+  font-variant-numeric: tabular-nums;
+}
+:where(th, td) {
+  padding-block: 0.875rem;
+}
+tbody tr:focus-within {
+  background: var(--color-mist);
+}
+tbody tr:hover {
+  background: #f7f8f7;
+}
+
+.skip-link {
+  position: fixed;
+  top: 0.5rem;
+  left: 1rem;
+  z-index: 100;
+  transform: translateY(-200%);
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  background: white;
+  color: var(--color-ink);
+}
+.skip-link:focus {
+  transform: none;
+}
+.workspace-shell {
+  background: var(--color-workspace);
+}
+.workspace-page-header {
+  border-bottom: 1px solid var(--color-line);
+}
+.workspace-panel {
+  min-width: 0;
+  box-shadow: none;
+}
+.financial-summary {
+  border-block: 1px solid var(--color-line);
+}
+.financial-summary dd {
+  letter-spacing: -0.01em;
+}
+.conversation-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+.conversation-layout[data-thread="true"] .conversation-list {
+  display: none;
+}
+.conversation-layout[data-thread="false"] .conversation-thread {
+  display: none;
+}
+.conversation-thread {
+  min-height: min(36rem, 70dvh);
+}
+.conversation-thread ol {
+  max-height: 48dvh;
+}
+.conversation-thread form {
+  background: white;
+}
+.workspace-overview-metrics {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (min-width: 768px) {
+  .conversation-layout {
+    grid-template-columns: minmax(12rem, 0.4fr) minmax(0, 1fr);
+  }
+  .conversation-layout[data-thread] .conversation-list,
+  .conversation-layout[data-thread] .conversation-thread {
+    display: flex;
+    flex-direction: column;
+  }
+  .workspace-overview-metrics {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 639px) {
+  :root
+    :where(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+    font-size: 1rem;
+  }
+  .workspace-shell main {
+    padding-block: 1.5rem;
+  }
+  .workspace-page-header {
+    gap: 1rem;
+  }
+  .workspace-page-header > :last-child {
+    max-width: 100%;
+  }
+  .conversation-thread form {
+    flex-wrap: wrap;
+  }
+  .conversation-thread form textarea {
+    flex-basis: 100%;
+  }
+  .conversation-thread form button {
+    margin-inline-start: auto;
+  }
 }

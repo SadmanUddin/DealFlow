@@ -116,8 +116,8 @@ export function AcquisitionClosingPanel({
           )}
         </span>
         <div className="min-w-0">
-          <h2 className="font-display text-3xl leading-tight tracking-[-0.035em] text-navy-950">
-            {completed ? "Acquisition Completed" : "Complete Acquisition"}
+          <h2 className="font-display text-3xl leading-tight tracking-[-0.025em] text-navy-950">
+            {completed ? "Acquisition completed" : "Complete acquisition"}
           </h2>
           <p className="mt-2 max-w-xl text-sm leading-6 text-ink-soft">
             {completed
@@ -129,7 +129,7 @@ export function AcquisitionClosingPanel({
         </div>
       </header>
       <dl className="grid gap-3 sm:grid-cols-2">
-        <div className="min-w-0 rounded-2xl border border-line bg-paper p-4 sm:p-5">
+        <div className="min-w-0 rounded-xl border border-line bg-paper p-4 sm:p-5">
           <dt className="text-xs font-medium text-ink-soft">Accepted offer</dt>
           <dd className="mt-1 break-words text-xl font-semibold tabular-nums tracking-tight text-navy-950 sm:text-2xl">
             {offer
@@ -137,7 +137,7 @@ export function AcquisitionClosingPanel({
               : "Unavailable"}
           </dd>
         </div>
-        <div className="min-w-0 rounded-2xl bg-emerald-900 p-4 text-white sm:p-5">
+        <div className="min-w-0 rounded-xl bg-emerald-900 p-4 text-white sm:p-5">
           <dt className="text-sm font-medium text-white/90">
             {agreed ? "Final closing amount" : "Proposed closing amount"}
           </dt>
@@ -146,7 +146,7 @@ export function AcquisitionClosingPanel({
           </dd>
         </div>
       </dl>
-      <div className="mt-5 rounded-2xl border border-line p-4 sm:p-5">
+      <div className="mt-5 rounded-xl border border-line p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-semibold text-navy-950">
             Closing progress
@@ -236,7 +236,7 @@ export function AcquisitionClosingPanel({
         <div className="mt-5 space-y-4">
           {!agreed && (
             <form
-              className="flex flex-wrap items-end gap-3 rounded-2xl border border-line bg-paper p-4"
+              className="flex flex-wrap items-end gap-3 rounded-xl border border-line bg-paper p-4"
               onSubmit={(event) => {
                 event.preventDefault();
                 mutation.mutate({ action: "propose", amount, revision });
