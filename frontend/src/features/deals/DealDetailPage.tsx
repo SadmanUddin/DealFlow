@@ -358,7 +358,7 @@ export function DealDetailPage() {
         {user && [deal.buyer_id, deal.seller_id].includes(user.id) && (
           <nav
             aria-label="Deal room sections"
-            className="mb-4 flex flex-wrap gap-2"
+            className="sticky top-16 z-10 mb-4 flex flex-wrap gap-2 border-b border-line bg-workspace py-3"
           >
             <Button asChild size="sm" variant="outline">
               <a href="#deal-overview">Overview</a>
@@ -554,8 +554,8 @@ export function DealDetailPage() {
                 <SectionHeading
                   description={
                     counterParent
-                      ? `Responding to offer #${counterParent}. The server will supersede that pending proposal.`
-                      : "Submit a proposal in the listing currency or another supported ISO 4217 currency."
+                      ? `Responding to offer #${counterParent}. The new proposal replaces the pending offer and keeps its history.`
+                      : "Submit a proposal in the listing currency or another supported currency."
                   }
                   title={
                     counterParent ? "Make a counteroffer" : "Submit an offer"
@@ -710,7 +710,7 @@ export function DealDetailPage() {
                       {status.replaceAll("_", " ")}
                     </span>
                     {status === deal.status ? (
-                      <span aria-label="Current status">
+                      <span role="img" aria-label="Current status">
                         <Check aria-hidden="true" size={14} />
                       </span>
                     ) : null}
@@ -833,11 +833,9 @@ function Summary({
   icon: React.ReactNode;
 }) {
   return (
-    <div className="min-w-0 rounded-2xl border border-line bg-white p-4 sm:p-5">
+    <div className="min-w-0 rounded-xl border border-line bg-white p-4 sm:p-5">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
-          {label}
-        </p>
+        <p className="text-xs font-medium text-ink-soft">{label}</p>
         <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-900">
           {icon}
         </span>
@@ -968,7 +966,7 @@ function ActivityTimeline({
                       .replaceAll("_", " ")}
                 </h3>
                 <time
-                  className="text-[0.65rem] text-ink-faint"
+                  className="text-xs text-ink-faint"
                   dateTime={
                     Number.isNaN(timestamp.getTime())
                       ? undefined
@@ -978,7 +976,7 @@ function ActivityTimeline({
                   {dateLabel(activity.created_at)}
                 </time>
               </div>
-              <p className="mt-1 text-[0.68rem] text-ink-soft">
+              <p className="mt-1 text-xs text-ink-soft">
                 {actor}
                 {from && to
                   ? ` · ${from.replaceAll("_", " ")} → ${to.replaceAll("_", " ")}`

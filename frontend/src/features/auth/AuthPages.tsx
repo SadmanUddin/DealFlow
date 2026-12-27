@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { consumeReturn, readReturn, rememberReturn } from "./return-context";
+import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ChevronDown, Eye, EyeOff, LoaderCircle } from "lucide-react";
 import { useForm, useWatch } from "react-hook-form";
@@ -54,7 +55,7 @@ function TextField({
         {label}
       </label>
       <input
-        className="h-12 w-full rounded-xl border border-line bg-white px-3.5 text-base sm:text-sm text-navy-950 outline-none transition placeholder:text-ink-faint focus:border-emerald-600 focus:ring-4 focus:ring-emerald-500/10 aria-[invalid=true]:border-red-500"
+        className="h-12 w-full rounded-xl border border-line bg-white px-3.5 text-base sm:text-sm text-navy-950 outline-none transition-colors placeholder:text-ink-faint focus:border-emerald-600 focus:ring-4 focus:ring-emerald-500/10 aria-[invalid=true]:border-red-500"
         id={id}
         aria-invalid={Boolean(error)}
         aria-describedby={error ? `${id}-error` : undefined}
@@ -86,7 +87,7 @@ function PasswordField({
       </label>
       <div className="relative">
         <input
-          className="h-12 w-full rounded-xl border border-line bg-white px-3.5 pr-11 text-base sm:text-sm text-navy-950 outline-none transition placeholder:text-ink-faint focus:border-emerald-600 focus:ring-4 focus:ring-emerald-500/10 aria-[invalid=true]:border-red-500"
+          className="h-12 w-full rounded-xl border border-line bg-white px-3.5 pr-11 text-base sm:text-sm text-navy-950 outline-none transition-colors placeholder:text-ink-faint focus:border-emerald-600 focus:ring-4 focus:ring-emerald-500/10 aria-[invalid=true]:border-red-500"
           id={id}
           type={visible ? "text" : "password"}
           aria-invalid={Boolean(error)}
@@ -157,28 +158,11 @@ function FormAlert({
   );
 }
 
-function safeReturnTo(state: unknown) {
-  const from = (
-    state as {
-      from?: { pathname?: string; search?: string; hash?: string };
-    } | null
-  )?.from;
-  const pathname = from?.pathname;
-  if (
-    !pathname ||
-    !pathname.startsWith("/") ||
-    pathname.startsWith("//") ||
-    pathname === "/login" ||
-    pathname === "/register"
-  )
-    return "/account";
-  return `${pathname}${from?.search ?? ""}${from?.hash ?? ""}`;
-}
-
 export function LoginPage() {
   const { login, isSigningIn } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  useEffect(() => rememberReturn(location.state), [location.state]);
   const [formError, setFormError] = useState("");
   const [mfaRequired, setMfaRequired] = useState(false);
   const {
@@ -191,7 +175,7 @@ export function LoginPage() {
     setFormError("");
     try {
       await login(values);
-      navigate(safeReturnTo(location.state), { replace: true });
+      navigate(consumeReturn(location.state), { replace: true });
     } catch (error) {
       const failure = toApiError(error);
       if (failure.code === "MFA_REQUIRED" || failure.code === "MFA_INVALID")
@@ -202,8 +186,8 @@ export function LoginPage() {
 
   return (
     <AuthLayout>
-      <p className="eyebrow text-emerald-800">Welcome back</p>
-      <h1 className="mt-2 font-display text-[clamp(2.5rem,6vw,3.65rem)] leading-[1.02] tracking-[-0.04em] text-navy-950">
+      <p className="eyebrow text-emerald-800">Your account</p>
+      <h1 className="mt-2 font-display text-[clamp(2.5rem,6vw,3.65rem)] leading-[1.08] tracking-[-0.025em] text-navy-950">
         Sign in to DealFlow
       </h1>
       <p className="mt-4 text-base leading-7 text-ink-soft">
@@ -229,6 +213,7 @@ export function LoginPage() {
           <div className="text-right">
             <Link
               className="text-xs font-semibold text-emerald-800 hover:text-emerald-900"
+              state={{ from: readReturn(location.state) }}
               to="/forgot-password"
             >
               Forgot password?
@@ -252,6 +237,7 @@ export function LoginPage() {
         New to DealFlow?{" "}
         <Link
           className="font-semibold text-emerald-800 hover:underline"
+          state={{ from: readReturn(location.state) }}
           to="/register"
         >
           Create an account
@@ -262,6 +248,8 @@ export function LoginPage() {
 }
 
 export function RegisterPage() {
+  const location = useLocation();
+  useEffect(() => rememberReturn(location.state), [location.state]);
   const { register: createAccount, isSigningUp } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -291,7 +279,11 @@ export function RegisterPage() {
       });
       navigate("/verify-email", {
         replace: true,
-        state: { email: result.email, notice: result.message },
+        state: {
+          email: result.email,
+          notice: result.message,
+          from: readReturn(location.state),
+        },
       });
     } catch (error) {
       setFormError(toApiError(error).message);
@@ -301,7 +293,7 @@ export function RegisterPage() {
   return (
     <AuthLayout variant={role === "seller" ? "seller" : "buyer"}>
       <p className="eyebrow text-emerald-800">Get started</p>
-      <h1 className="mt-2 font-display text-[clamp(2.5rem,6vw,3.65rem)] leading-[1.02] tracking-[-0.04em] text-navy-950">
+      <h1 className="mt-2 font-display text-[clamp(2.5rem,6vw,3.65rem)] leading-[1.08] tracking-[-0.025em] text-navy-950">
         Create your account
       </h1>
       <p className="mt-4 text-base leading-7 text-ink-soft">
@@ -373,6 +365,7 @@ export function RegisterPage() {
         Already have an account?{" "}
         <Link
           className="font-semibold text-emerald-800 hover:underline"
+          state={{ from: readReturn(location.state) }}
           to="/login"
         >
           Sign in
@@ -383,6 +376,7 @@ export function RegisterPage() {
 }
 
 export function ForgotPasswordPage() {
+  const location = useLocation();
   const [formError, setFormError] = useState("");
   const [success, setSuccess] = useState("");
   const {
@@ -409,7 +403,7 @@ export function ForgotPasswordPage() {
   return (
     <AuthLayout variant="recovery">
       <p className="eyebrow text-emerald-800">Account recovery</p>
-      <h1 className="mt-2 font-display text-[clamp(2.5rem,6vw,3.65rem)] leading-[1.02] tracking-[-0.04em] text-navy-950">
+      <h1 className="mt-2 font-display text-[clamp(2.5rem,6vw,3.65rem)] leading-[1.08] tracking-[-0.025em] text-navy-950">
         Forgot your password?
       </h1>
       <p className="mt-4 text-base leading-7 text-ink-soft">
@@ -431,6 +425,7 @@ export function ForgotPasswordPage() {
       <p className="mt-6 text-center text-sm">
         <Link
           className="font-semibold text-emerald-800 hover:underline"
+          state={{ from: readReturn(location.state) }}
           to="/login"
         >
           Return to sign in
@@ -441,6 +436,7 @@ export function ForgotPasswordPage() {
 }
 
 export function ResetPasswordPage() {
+  const location = useLocation();
   const { refreshSession } = useAuth();
   const [searchParams] = useSearchParams();
   const [success, setSuccess] = useState(false);
@@ -469,7 +465,7 @@ export function ResetPasswordPage() {
   return (
     <AuthLayout variant="recovery">
       <p className="eyebrow text-emerald-800">Secure your account</p>
-      <h1 className="mt-2 font-display text-[clamp(2.5rem,6vw,3.65rem)] leading-[1.02] tracking-[-0.04em] text-navy-950">
+      <h1 className="mt-2 font-display text-[clamp(2.5rem,6vw,3.65rem)] leading-[1.08] tracking-[-0.025em] text-navy-950">
         Set a new password
       </h1>
       {success ? (
@@ -480,7 +476,12 @@ export function ResetPasswordPage() {
           </FormAlert>
           <Button
             className="w-full"
-            onClick={() => navigate("/login", { replace: true })}
+            onClick={() =>
+              navigate("/login", {
+                replace: true,
+                state: { from: readReturn(location.state) },
+              })
+            }
             size="lg"
             type="button"
           >
@@ -489,13 +490,21 @@ export function ResetPasswordPage() {
         </div>
       ) : (
         <form className="mt-7 space-y-5" noValidate onSubmit={submit}>
-          <TextField
-            autoComplete="one-time-code"
-            error={errors.token?.message}
-            id="token"
-            label="Reset token"
-            {...register("token")}
-          />
+          <details
+            open={!searchParams.get("token")}
+            className="rounded-lg border border-line p-3"
+          >
+            <summary className="mb-2 cursor-pointer text-sm font-medium text-forest">
+              Enter a reset token manually
+            </summary>
+            <TextField
+              autoComplete="one-time-code"
+              error={errors.token?.message}
+              id="token"
+              label="Reset token"
+              {...register("token")}
+            />
+          </details>
           <PasswordField
             autoComplete="new-password"
             error={errors.password?.message}
@@ -551,27 +560,27 @@ export function VerifyEmailPage() {
   return (
     <AuthLayout variant="verification">
       <p className="eyebrow text-emerald-800">Email verification</p>
-      <h1 className="mt-2 font-display text-[clamp(2.5rem,6vw,3.65rem)] leading-[1.02] tracking-[-0.04em] text-navy-950">
+      <h1 className="mt-2 font-display text-[clamp(2.5rem,6vw,3.65rem)] leading-[1.08] tracking-[-0.025em] text-navy-950">
         Verify your email
       </h1>
       {success ? (
         <div className="mt-5 space-y-4">
-          <FormAlert success>
-            Your account has been successfully verified!
-          </FormAlert>
+          <FormAlert success>Your email is verified</FormAlert>
           <p className="text-sm leading-6 text-ink-soft">
             Your DealFlow registration is complete. You can now sign in to
             access your account.
           </p>
           <Button asChild className="w-full" size="lg" variant="accent">
-            <Link to="/login">Sign in</Link>
+            <Link state={{ from: readReturn(location.state) }} to="/login">
+              Sign in
+            </Link>
           </Button>
         </div>
       ) : (
         <>
           <p className="mt-4 text-base leading-7 text-ink-soft">
-            Follow the link in your email or paste your verification token
-            below.
+            Confirm your email using the link you received. You can also paste
+            your verification token below.
           </p>
           {email && (
             <p className="mt-2 break-all text-sm font-semibold text-navy-950">
@@ -579,13 +588,21 @@ export function VerifyEmailPage() {
             </p>
           )}
           <form className="mt-7 space-y-5" noValidate onSubmit={submit}>
-            <TextField
-              autoComplete="one-time-code"
-              error={errors.token?.message}
-              id="token"
-              label="Verification token"
-              {...register("token")}
-            />
+            <details
+              open={!searchParams.get("token")}
+              className="rounded-lg border border-line p-3"
+            >
+              <summary className="mb-2 cursor-pointer text-sm font-medium text-forest">
+                Enter a verification token manually
+              </summary>
+              <TextField
+                autoComplete="one-time-code"
+                error={errors.token?.message}
+                id="token"
+                label="Verification token"
+                {...register("token")}
+              />
+            </details>
             <FormAlert>{formError}</FormAlert>
             <SubmitButton pending={isSubmitting}>Verify email</SubmitButton>
           </form>

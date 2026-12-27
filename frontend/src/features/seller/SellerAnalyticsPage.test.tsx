@@ -138,7 +138,7 @@ describe("seller performance analytics", () => {
     expect(
       await screen.findByRole("heading", { name: business.title }),
     ).toBeInTheDocument();
-    expect(screen.getByText("published")).toBeInTheDocument();
+    expect(screen.getByText("Published")).toBeInTheDocument();
     expect(screen.getByText(/Publication date/)).toBeInTheDocument();
     expect(
       screen.getByText("Views in the last 7 UTC days"),

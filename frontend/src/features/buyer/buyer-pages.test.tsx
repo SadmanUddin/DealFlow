@@ -113,7 +113,7 @@ describe("buyer workspace", () => {
     );
     renderPage("/buyer", <BuyerOverviewPage />);
     expect(
-      await screen.findByRole("heading", { name: "Welcome back, Buyer" }),
+      await screen.findByRole("heading", { name: "Acquisition overview" }),
     ).toBeInTheDocument();
     expect(await screen.findByText("7")).toBeInTheDocument();
     expect(screen.getByText("2")).toBeInTheDocument();

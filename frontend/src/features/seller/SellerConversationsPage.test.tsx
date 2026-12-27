@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AuthContext,
   type AuthContextValue,
@@ -59,6 +59,7 @@ const conversation = {
 };
 
 describe("seller conversations inbox", () => {
+  afterEach(() => vi.unstubAllGlobals());
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.listBuyerConversations.mockResolvedValue({
@@ -93,6 +94,131 @@ describe("seller conversations inbox", () => {
         readAt: null,
       },
     });
+  });
+  it("does not mark a mobile inbox read before opening a thread and separates drafts", async () => {
+    vi.stubGlobal("innerWidth", 390);
+    const user = userEvent.setup();
+    mocks.listBuyerConversations.mockResolvedValue({
+      conversations: [
+        conversation,
+        { ...conversation, id: 10, listingTitle: "Second business" },
+      ],
+      pagination: { page: 1, limit: 100, total: 2, totalPages: 1 },
+    });
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <AuthContext.Provider value={sellerAuth}>
+          <MemoryRouter initialEntries={["/seller/conversations"]}>
+            <SellerConversationsPage />
+          </MemoryRouter>
+        </AuthContext.Provider>
+      </QueryClientProvider>,
+    );
+    const first = await screen.findByRole("button", {
+      name: /Northshore Coffee Roasters/,
+    });
+    expect(mocks.markBuyerConversationRead).not.toHaveBeenCalled();
+    expect(mocks.listBuyerConversationMessages).not.toHaveBeenCalled();
+    await user.click(first);
+    await user.type(
+      screen.getByLabelText("Write a message"),
+      "Draft for the first buyer",
+    );
+    await user.click(screen.getByRole("button", { name: "All conversations" }));
+    await user.click(screen.getByRole("button", { name: /Second business/ }));
+    expect(screen.getByLabelText("Write a message")).toHaveValue("");
+    await user.click(screen.getByRole("button", { name: "All conversations" }));
+    await user.click(
+      screen.getByRole("button", { name: /Northshore Coffee Roasters/ }),
+    );
+    expect(screen.getByLabelText("Write a message")).toHaveValue(
+      "Draft for the first buyer",
+    );
+  });
+  it("shows a message failure without claiming the conversation is empty", async () => {
+    mocks.listBuyerConversationMessages.mockRejectedValue(new Error("offline"));
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <AuthContext.Provider value={sellerAuth}>
+          <MemoryRouter
+            initialEntries={["/seller/conversations?conversation=9"]}
+          >
+            <SellerConversationsPage />
+          </MemoryRouter>
+        </AuthContext.Provider>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Messages unavailable",
+    );
+    expect(screen.queryByText(/No messages yet. Send/)).not.toBeInTheDocument();
+  });
+  it("opens a linked conversation beyond the first inbox page", async () => {
+    mocks.listBuyerConversations.mockImplementation(async (page: number) => ({
+      conversations:
+        page === 1
+          ? [{ ...conversation, id: 8, listingTitle: "Other business" }]
+          : [conversation],
+      pagination: { page, limit: 100, total: 101, totalPages: 2 },
+    }));
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <AuthContext.Provider value={sellerAuth}>
+          <MemoryRouter
+            initialEntries={["/seller/conversations?conversation=9"]}
+          >
+            <SellerConversationsPage />
+          </MemoryRouter>
+        </AuthContext.Provider>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByLabelText("Write a message")).toBeInTheDocument();
+    expect(mocks.listBuyerConversations).toHaveBeenCalledWith(2, 100);
+    expect(mocks.markBuyerConversationRead).not.toHaveBeenCalledWith(8);
+    await waitFor(() =>
+      expect(mocks.markBuyerConversationRead).toHaveBeenCalledWith(9),
+    );
+  });
+
+  it("keeps a failed inbox page available for explicit retry without a request loop", async () => {
+    mocks.listBuyerConversations.mockImplementation(async (page: number) => {
+      if (page === 2) throw new Error("offline");
+      return {
+        conversations: [{ ...conversation, id: 8 }],
+        pagination: { page, limit: 100, total: 101, totalPages: 2 },
+      };
+    });
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <AuthContext.Provider value={sellerAuth}>
+          <MemoryRouter
+            initialEntries={["/seller/conversations?conversation=9"]}
+          >
+            <SellerConversationsPage />
+          </MemoryRouter>
+        </AuthContext.Provider>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Conversations unavailable",
+    );
+    expect(mocks.listBuyerConversations).toHaveBeenCalledTimes(2);
+    expect(
+      screen.queryByText("Finding your conversation…"),
+    ).not.toBeInTheDocument();
+    expect(mocks.markBuyerConversationRead).not.toHaveBeenCalled();
   });
 
   it("shows seller conversation details, marks messages read, and sends a reply", async () => {

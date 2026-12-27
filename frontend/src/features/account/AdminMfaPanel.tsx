@@ -47,7 +47,7 @@ export function AdminMfaPanel() {
 
   return (
     <section
-      className="mt-6 rounded-2xl border border-line bg-white p-5 sm:p-7"
+      className="mt-6 rounded-xl border border-line bg-white p-5 sm:p-7"
       aria-labelledby="mfa-heading"
     >
       <div className="flex items-center gap-3">

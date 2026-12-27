@@ -205,9 +205,8 @@ export function DealDocumentsPanel({
           Add a private document
         </h3>
         <p className="mt-1 max-w-2xl text-xs leading-5 text-ink-soft">
-          Upload permitted files to the existing private listing conversation,
-          then link them to this deal room. Both deal participants can access
-          documents linked here.
+          Share a file with the other participant. Uploaded files become
+          available to link here after their security review.
         </p>
         {conversationsQuery.isPending ? (
           <div
@@ -266,13 +265,13 @@ export function DealDocumentsPanel({
                       <span className="block truncate text-xs font-semibold text-navy-950">
                         {document.originalFilename}
                       </span>
-                      <span className="block text-[0.68rem] text-ink-soft">
+                      <span className="block text-xs text-ink-soft">
                         File #{document.id} ·{" "}
                         {document.uploaderId === userId
                           ? "Uploaded by you"
                           : "Uploaded by the other participant"}
                       </span>
-                      <span className="text-[0.68rem] text-ink-soft">
+                      <span className="text-xs text-ink-soft">
                         {document.mimeType} · {formatBytes(document.sizeBytes)}
                         {document.status === "pending" ? " · Scanning" : null}
                         {document.status === "rejected" ||
@@ -298,13 +297,14 @@ export function DealDocumentsPanel({
                     </Button>
                   </div>
                 ))}
-            <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-line px-3 py-2 text-xs font-semibold text-navy-950 transition hover:bg-mist focus-within:ring-4 focus-within:ring-emerald-500/15">
-              <Upload aria-hidden="true" size={14} /> Upload a private document
+            <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-line px-3 py-2 text-xs font-semibold text-navy-950 transition-colors hover:bg-mist focus-within:ring-4 focus-within:ring-emerald-500/15">
+              <Upload aria-hidden="true" size={14} />{" "}
+              {uploading ? "Uploading document…" : "Upload a private document"}
               <input
                 accept=".pdf,.docx,.xlsx,.csv"
                 aria-label="Upload private deal document"
                 className="sr-only"
-                disabled={linkMutation.isPending}
+                disabled={linkMutation.isPending || uploading}
                 onChange={(event) => {
                   const file = event.currentTarget.files?.[0];
                   if (file) void uploadAndLink(file);
@@ -313,7 +313,7 @@ export function DealDocumentsPanel({
                 type="file"
               />
             </label>
-            <p className="text-[0.68rem] text-ink-faint">
+            <p className="text-xs text-ink-faint">
               Choose a PDF, Word document, Excel workbook, or CSV file.
             </p>
           </div>

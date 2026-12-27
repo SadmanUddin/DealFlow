@@ -1,5 +1,7 @@
+import { RouteEffects } from "@/components/shared/RouteEffects";
 import { lazy, Suspense } from "react";
-import { createBrowserRouter, RouterProvider } from "react-router";
+import { createBrowserRouter } from "react-router";
+import { RouterProvider } from "react-router/dom";
 import { LoadingState } from "@/components/shared/LoadingState";
 import { MarketingLayout } from "@/components/shared/MarketingLayout";
 import { NotFoundPage } from "@/features/landing/NotFoundPage";
@@ -201,126 +203,156 @@ function lazyPage(element: React.ReactNode) {
 
 const router = createBrowserRouter([
   {
-    path: "/",
-    element: <MarketingLayout />,
+    element: <RouteEffects />,
     errorElement: <RouteErrorPage />,
     children: [
-      { index: true, element: lazyPage(<LandingPage />) },
-      { path: "marketplace", element: lazyPage(<MarketplacePage />) },
-      { path: "marketplace/compare", element: lazyPage(<ComparisonPage />) },
-      { path: "listings/:id", element: lazyPage(<ListingDetailsPage />) },
       {
-        path: "account",
+        path: "/",
+        element: <MarketingLayout />,
+        errorElement: <RouteErrorPage />,
+        children: [
+          { index: true, element: lazyPage(<LandingPage />) },
+          { path: "marketplace", element: lazyPage(<MarketplacePage />) },
+          {
+            path: "marketplace/compare",
+            element: lazyPage(<ComparisonPage />),
+          },
+          { path: "listings/:id", element: lazyPage(<ListingDetailsPage />) },
+          {
+            path: "account",
+            element: lazyPage(
+              <RequireAuth>
+                <AccountPage />
+              </RequireAuth>,
+            ),
+          },
+          { path: "unauthorized", element: <UnauthorizedPage /> },
+          {
+            path: "buyers",
+            element: lazyPage(<AudienceLandingPage audience="buyers" />),
+          },
+          {
+            path: "sellers",
+            element: lazyPage(<AudienceLandingPage audience="sellers" />),
+          },
+          { path: "*", element: <NotFoundPage /> },
+        ],
+      },
+      {
+        path: "/login",
         element: lazyPage(
-          <RequireAuth>
-            <AccountPage />
-          </RequireAuth>,
+          <RequireGuest>
+            <LoginPage />
+          </RequireGuest>,
         ),
       },
-      { path: "unauthorized", element: <UnauthorizedPage /> },
       {
-        path: "buyers",
-        element: lazyPage(<AudienceLandingPage audience="buyers" />),
+        path: "/register",
+        element: lazyPage(
+          <RequireGuest>
+            <RegisterPage />
+          </RequireGuest>,
+        ),
       },
       {
-        path: "sellers",
-        element: lazyPage(<AudienceLandingPage audience="sellers" />),
+        path: "/forgot-password",
+        element: lazyPage(
+          <RequireGuest>
+            <ForgotPasswordPage />
+          </RequireGuest>,
+        ),
       },
-      { path: "*", element: <NotFoundPage /> },
-    ],
-  },
-  {
-    path: "/login",
-    element: lazyPage(
-      <RequireGuest>
-        <LoginPage />
-      </RequireGuest>,
-    ),
-  },
-  {
-    path: "/register",
-    element: lazyPage(
-      <RequireGuest>
-        <RegisterPage />
-      </RequireGuest>,
-    ),
-  },
-  {
-    path: "/forgot-password",
-    element: lazyPage(
-      <RequireGuest>
-        <ForgotPasswordPage />
-      </RequireGuest>,
-    ),
-  },
-  { path: "/reset-password", element: lazyPage(<ResetPasswordPage />) },
-  { path: "/verify-email", element: lazyPage(<VerifyEmailPage />) },
-  {
-    path: "/buyer",
-    element: lazyPage(
-      <RequireAuth roles={["buyer"]}>
-        <WorkspaceLayout role="buyer" />
-      </RequireAuth>,
-    ),
-    children: [
-      { index: true, element: lazyPage(<BuyerOverviewPage />) },
-      { path: "saved", element: lazyPage(<BuyerSavedPage />) },
-      { path: "saved-searches", element: lazyPage(<BuyerSavedSearchesPage />) },
-      { path: "conversations", element: lazyPage(<BuyerConversationsPage />) },
-      { path: "offers", element: lazyPage(<BuyerOffersPage />) },
-      { path: "deals", element: lazyPage(<BuyerDealsPage />) },
-      { path: "deals/:id", element: lazyPage(<DealDetailPage />) },
-      { path: "notifications", element: lazyPage(<BuyerNotificationsPage />) },
-      { path: "analytics", element: lazyPage(<BuyerAnalyticsPage />) },
-    ],
-  },
-  {
-    path: "/seller",
-    element: lazyPage(
-      <RequireAuth roles={["seller"]}>
-        <WorkspaceLayout role="seller" />
-      </RequireAuth>,
-    ),
-    children: [
-      { index: true, element: lazyPage(<SellerOverviewPage />) },
-      { path: "listings", element: lazyPage(<SellerListingsPage />) },
-      { path: "listings/new", element: lazyPage(<SellerListingFormPage />) },
+      { path: "/reset-password", element: lazyPage(<ResetPasswordPage />) },
+      { path: "/verify-email", element: lazyPage(<VerifyEmailPage />) },
       {
-        path: "listings/:id/edit",
-        element: lazyPage(<SellerListingFormPage />),
+        path: "/buyer",
+        element: lazyPage(
+          <RequireAuth roles={["buyer"]}>
+            <WorkspaceLayout role="buyer" />
+          </RequireAuth>,
+        ),
+        children: [
+          { index: true, element: lazyPage(<BuyerOverviewPage />) },
+          { path: "saved", element: lazyPage(<BuyerSavedPage />) },
+          {
+            path: "saved-searches",
+            element: lazyPage(<BuyerSavedSearchesPage />),
+          },
+          {
+            path: "conversations",
+            element: lazyPage(<BuyerConversationsPage />),
+          },
+          { path: "offers", element: lazyPage(<BuyerOffersPage />) },
+          { path: "deals", element: lazyPage(<BuyerDealsPage />) },
+          { path: "deals/:id", element: lazyPage(<DealDetailPage />) },
+          {
+            path: "notifications",
+            element: lazyPage(<BuyerNotificationsPage />),
+          },
+          { path: "analytics", element: lazyPage(<BuyerAnalyticsPage />) },
+        ],
       },
-      { path: "inquiries", element: lazyPage(<SellerInquiriesPage />) },
-      { path: "inquiries/:id", element: lazyPage(<SellerInquiryDetailPage />) },
-      { path: "conversations", element: lazyPage(<SellerConversationsPage />) },
-      { path: "deals", element: lazyPage(<SellerOffersPage />) },
       {
-        path: "deals/completed",
-        element: lazyPage(<BuyerDealsPage audience="seller" />),
+        path: "/seller",
+        element: lazyPage(
+          <RequireAuth roles={["seller"]}>
+            <WorkspaceLayout role="seller" />
+          </RequireAuth>,
+        ),
+        children: [
+          { index: true, element: lazyPage(<SellerOverviewPage />) },
+          { path: "listings", element: lazyPage(<SellerListingsPage />) },
+          {
+            path: "listings/new",
+            element: lazyPage(<SellerListingFormPage />),
+          },
+          {
+            path: "listings/:id/edit",
+            element: lazyPage(<SellerListingFormPage />),
+          },
+          { path: "inquiries", element: lazyPage(<SellerInquiriesPage />) },
+          {
+            path: "inquiries/:id",
+            element: lazyPage(<SellerInquiryDetailPage />),
+          },
+          {
+            path: "conversations",
+            element: lazyPage(<SellerConversationsPage />),
+          },
+          { path: "deals", element: lazyPage(<SellerOffersPage />) },
+          {
+            path: "deals/completed",
+            element: lazyPage(<BuyerDealsPage audience="seller" />),
+          },
+          { path: "deals/:id", element: lazyPage(<DealDetailPage />) },
+          {
+            path: "notifications",
+            element: lazyPage(<BuyerNotificationsPage />),
+          },
+          { path: "documents", element: lazyPage(<SellerDocumentsPage />) },
+          { path: "analytics", element: lazyPage(<SellerAnalyticsPage />) },
+          {
+            path: "analytics/listings/:id",
+            element: lazyPage(<SellerAnalyticsPage />),
+          },
+        ],
       },
-      { path: "deals/:id", element: lazyPage(<DealDetailPage />) },
-      { path: "notifications", element: lazyPage(<BuyerNotificationsPage />) },
-      { path: "documents", element: lazyPage(<SellerDocumentsPage />) },
-      { path: "analytics", element: lazyPage(<SellerAnalyticsPage />) },
       {
-        path: "analytics/listings/:id",
-        element: lazyPage(<SellerAnalyticsPage />),
+        path: "/admin",
+        element: lazyPage(
+          <RequireAuth roles={["admin"]}>
+            <WorkspaceLayout role="admin" />
+          </RequireAuth>,
+        ),
+        children: [
+          { index: true, element: lazyPage(<AdminOverviewPage />) },
+          { path: "users", element: lazyPage(<AdminUsersPage />) },
+          { path: "users/:id", element: lazyPage(<AdminUserDetailPage />) },
+          { path: "moderation", element: lazyPage(<AdminModerationPage />) },
+          { path: "reports", element: lazyPage(<AdminReportsPage />) },
+          { path: "audit", element: lazyPage(<AdminAuditPage />) },
+        ],
       },
-    ],
-  },
-  {
-    path: "/admin",
-    element: lazyPage(
-      <RequireAuth roles={["admin"]}>
-        <WorkspaceLayout role="admin" />
-      </RequireAuth>,
-    ),
-    children: [
-      { index: true, element: lazyPage(<AdminOverviewPage />) },
-      { path: "users", element: lazyPage(<AdminUsersPage />) },
-      { path: "users/:id", element: lazyPage(<AdminUserDetailPage />) },
-      { path: "moderation", element: lazyPage(<AdminModerationPage />) },
-      { path: "reports", element: lazyPage(<AdminReportsPage />) },
-      { path: "audit", element: lazyPage(<AdminAuditPage />) },
     ],
   },
 ]);

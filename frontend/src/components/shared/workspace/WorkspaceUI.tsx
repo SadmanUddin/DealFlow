@@ -2,10 +2,16 @@ import type { ReactNode } from "react";
 import { ArrowUpRight, ChevronRight, Inbox } from "lucide-react";
 import { Link } from "react-router";
 import { Card } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 
 const statusStyles: Record<string, string> = {
   draft: "bg-slate-100 text-slate-700",
   pending: "bg-amber-50 text-amber-900 ring-1 ring-amber-700/10",
+  under_review: "bg-amber-50 text-amber-900",
+  changes_requested: "bg-amber-50 text-amber-900",
+  blocked: "bg-rose-50 text-rose-900",
+  verified: "bg-emerald-50 text-emerald-900",
+  unverified: "bg-amber-50 text-amber-900",
   in_review: "bg-amber-50 text-amber-900 ring-1 ring-amber-700/10",
   proposed: "bg-slate-100 text-slate-700",
   negotiating: "bg-blue-50 text-blue-950 ring-1 ring-blue-700/10",
@@ -28,9 +34,11 @@ const statusStyles: Record<string, string> = {
 export function StatusBadge({ status }: { status: string }) {
   return (
     <span
-      className={`inline-flex w-fit items-center rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${statusStyles[status] ?? "bg-slate-100 text-slate-700"}`}
+      className={`inline-flex w-fit items-center rounded-md px-2 py-1 text-xs font-medium ${statusStyles[status] ?? "bg-slate-100 text-slate-700"}`}
     >
-      {status === "sold" ? "SOLD" : status.replaceAll("_", " ")}
+      {status
+        .replaceAll("_", " ")
+        .replace(/^./, (letter) => letter.toUpperCase())}
     </span>
   );
 }
@@ -50,21 +58,16 @@ export function WorkspacePageHeader({
 }) {
   return (
     <header
-      className={`mb-7 flex min-w-0 flex-wrap items-end justify-between gap-5 rounded-2xl border p-5 sm:p-8 ${featured ? "border-navy-950 bg-navy-950 text-white" : "border-line bg-white text-navy-950"}`}
+      className="workspace-page-header mb-8 flex min-w-0 flex-wrap items-end justify-between gap-6 pb-6 text-navy-950"
+      data-featured={featured || undefined}
     >
       <div className="min-w-0">
-        <p
-          className={`mb-2 text-xs font-semibold tracking-[0.12em] uppercase ${featured ? "text-emerald-200" : "text-emerald-900"}`}
-        >
-          {eyebrow}
-        </p>
-        <h1 className="break-words text-3xl leading-tight font-semibold tracking-tight sm:text-4xl">
+        <p className="mb-2 text-xs font-medium text-ink-soft">{eyebrow}</p>
+        <h1 className="break-words text-[1.75rem] leading-tight font-medium tracking-tight sm:text-[2rem]">
           {title}
         </h1>
         {description ? (
-          <p
-            className={`mt-2 max-w-2xl text-sm leading-6 sm:text-base ${featured ? "text-slate-200" : "text-ink-soft"}`}
-          >
+          <p className="mt-3 max-w-2xl text-sm leading-6 text-ink-soft">
             {description}
           </p>
         ) : null}
@@ -78,7 +81,6 @@ export function MetricCard({
   label,
   value,
   detail,
-  icon,
   href,
 }: {
   label: string;
@@ -89,19 +91,14 @@ export function MetricCard({
 }) {
   const content = (
     <Card
-      className={`h-full min-w-0 p-4 shadow-none transition sm:p-5 ${href ? "hover:border-emerald-800/25 hover:shadow-soft" : ""}`}
+      className={`h-full min-w-0 rounded-lg border-x-0 border-b-0 border-t p-4 shadow-none transition-colors sm:p-5 ${href ? "hover:border-emerald-800/25 hover:shadow-soft" : ""}`}
     >
       <div className="flex items-start justify-between gap-3">
-        <p className="text-sm leading-snug font-semibold text-ink-soft">
+        <p className="text-sm leading-snug font-medium text-ink-soft">
           {label}
         </p>
-        {icon ? (
-          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-emerald-50 text-emerald-900">
-            {icon}
-          </span>
-        ) : null}
       </div>
-      <p className="mt-3 break-words text-3xl leading-none font-semibold tracking-tight text-navy-950 tabular-nums">
+      <p className="mt-3 break-words text-3xl leading-none font-medium tracking-tight text-navy-950 tabular-nums">
         {value}
       </p>
       {detail ? (
@@ -112,7 +109,7 @@ export function MetricCard({
   );
   return href ? (
     <Link
-      className="block rounded-2xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-emerald-700/20"
+      className="block rounded-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-emerald-700/20"
       to={href}
     >
       {content}
@@ -156,7 +153,14 @@ export function SectionCard({
   id?: string;
 }) {
   return (
-    <Card id={id} className={`p-5 shadow-none sm:p-6 ${className}`}>
+    <Card
+      id={id}
+      className={cn(
+        "workspace-panel",
+        !/(^|\s)p-/.test(className) && "p-5 sm:p-6",
+        className,
+      )}
+    >
       {children}
     </Card>
   );
@@ -172,8 +176,8 @@ export function WorkspaceEmpty({
   action?: ReactNode;
 }) {
   return (
-    <div className="rounded-xl border border-dashed border-line bg-paper px-4 py-9 text-center">
-      <span className="mx-auto mb-3 grid size-10 place-items-center rounded-lg bg-white text-emerald-900">
+    <div className="px-4 py-8 text-center">
+      <span className="mx-auto mb-3 grid size-8 place-items-center text-ink-faint">
         <Inbox size={20} aria-hidden="true" />
       </span>
       <h3 className="text-base font-semibold text-navy-950">{title}</h3>
@@ -195,10 +199,10 @@ export function WorkspaceSkeleton({ rows = 3 }: { rows?: number }) {
       <span className="sr-only">Loading workspace data</span>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {Array.from({ length: Math.min(rows, 4) }, (_, index) => (
-          <div className="h-28 animate-pulse rounded-2xl bg-mist" key={index} />
+          <div className="h-20 animate-pulse rounded-xl bg-mist" key={index} />
         ))}
       </div>
-      <div className="h-64 animate-pulse rounded-2xl bg-mist" />
+      <div className="h-40 animate-pulse rounded-xl bg-mist" />
     </div>
   );
 }
@@ -212,7 +216,7 @@ export function DetailLink({
 }) {
   return (
     <Link
-      className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-800 transition hover:text-emerald-950 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-emerald-700/20"
+      className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-800 transition-colors hover:text-emerald-950 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-emerald-700/20"
       to={to}
     >
       {children}
@@ -230,7 +234,7 @@ export function ExternalLikeLink({
 }) {
   return (
     <Link
-      className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-800 transition hover:text-emerald-950"
+      className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-800 transition-colors hover:text-emerald-950"
       to={to}
     >
       {children}

@@ -66,7 +66,7 @@ export function OfferTimeline({
                   <ArrowDownLeft aria-hidden="true" size={14} />
                 )}
               </span>
-              <div className="min-w-0 flex-1 rounded-2xl border border-line bg-paper p-4 sm:p-5">
+              <div className="min-w-0 flex-1 rounded-xl border border-line bg-paper p-4 sm:p-5">
                 <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -89,7 +89,7 @@ export function OfferTimeline({
                   </p>
                 </div>
                 {offer.parent_offer_id ? (
-                  <p className="mt-3 text-[0.68rem] text-ink-faint">
+                  <p className="mt-3 text-xs text-ink-faint">
                     Responds to offer #{offer.parent_offer_id}
                   </p>
                 ) : null}
@@ -99,7 +99,7 @@ export function OfferTimeline({
                   </p>
                 ) : null}
                 {offer.responded_at ? (
-                  <p className="mt-3 flex items-center gap-1.5 text-[0.68rem] text-ink-faint">
+                  <p className="mt-3 flex items-center gap-1.5 text-xs text-ink-faint">
                     <Check aria-hidden="true" size={13} /> Updated{" "}
                     {formatDate(offer.responded_at)}
                   </p>

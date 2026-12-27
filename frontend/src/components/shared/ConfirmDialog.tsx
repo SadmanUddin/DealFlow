@@ -1,4 +1,11 @@
-import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
+import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 
 type ConfirmDialogProps = {
@@ -27,13 +34,33 @@ export function ConfirmDialog({
   onConfirm,
 }: ConfirmDialogProps) {
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLElement>(null);
+  const id = useId();
 
   const previouslyFocused = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     previouslyFocused.current = document.activeElement as HTMLElement | null;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const siblings = Array.from(document.body.children).filter(
+      (node) => !node.contains(dialogRef.current),
+    );
+    const inert = siblings.map(
+      (node) => [node, (node as HTMLElement).inert] as const,
+    );
+    inert.forEach(([node]) => {
+      (node as HTMLElement).inert = true;
+    });
     cancelRef.current?.focus();
-    return () => previouslyFocused.current?.focus();
+    return () => {
+      document.body.style.overflow = overflow;
+      inert.forEach(([node, value]) => {
+        (node as HTMLElement).inert = value;
+      });
+      if (previouslyFocused.current?.isConnected)
+        previouslyFocused.current.focus();
+    };
   }, []);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -48,7 +75,11 @@ export function ConfirmDialog({
     );
     const first = controls[0];
     const last = controls[controls.length - 1];
-    if (!first || !last) return;
+    if (!first || !last) {
+      event.preventDefault();
+      dialogRef.current?.focus();
+      return;
+    }
     if (event.shiftKey && document.activeElement === first) {
       event.preventDefault();
       last.focus();
@@ -58,36 +89,33 @@ export function ConfirmDialog({
     }
   };
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 grid place-items-center bg-navy-950/45 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-navy-950/45 p-4"
       onKeyDown={handleKeyDown}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !busy) onCancel();
       }}
     >
       <section
-        aria-describedby="confirm-dialog-description"
-        aria-labelledby="confirm-dialog-title"
+        ref={dialogRef}
+        tabIndex={-1}
+        aria-describedby={`${id}-description`}
+        aria-labelledby={`${id}-title`}
         aria-modal="true"
-        className="w-full max-w-md rounded-2xl border border-white/70 bg-white p-6 shadow-[0_30px_90px_-30px_rgba(11,31,54,0.45)] sm:p-7"
+        aria-busy={busy}
+        className="max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto overscroll-contain rounded-xl border border-line bg-white p-6 shadow-card"
         role="alertdialog"
       >
-        <span
-          aria-hidden="true"
-          className="grid size-11 place-items-center rounded-full bg-emerald-50 text-emerald-900"
-        >
-          <span className="text-lg font-semibold">?</span>
-        </span>
         <h2
-          className="mt-5 text-xl font-semibold tracking-tight text-navy-950"
-          id="confirm-dialog-title"
+          className="text-xl font-medium tracking-tight text-navy-950"
+          id={`${id}-title`}
         >
           {title}
         </h2>
         <p
           className="mt-2 text-sm leading-6 text-ink-soft"
-          id="confirm-dialog-description"
+          id={`${id}-description`}
         >
           {description}
         </p>
@@ -118,6 +146,7 @@ export function ConfirmDialog({
           </Button>
         </div>
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }

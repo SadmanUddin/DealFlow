@@ -5,10 +5,6 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
-  Legend,
-  Pie,
-  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -26,14 +22,6 @@ import {
 } from "@/components/shared/workspace/WorkspaceUI";
 import { getAdminDashboard, listAdminListings } from "./api";
 
-const colors = [
-  "#0B1F36",
-  "#10B981",
-  "#A7C6B4",
-  "#94A3B8",
-  "#F59E0B",
-  "#EF4444",
-];
 const dateText = (value: string | Date) =>
   new Intl.DateTimeFormat(undefined, {
     dateStyle: "medium",
@@ -120,7 +108,7 @@ export function AdminOverviewPage() {
         title="Operations overview"
         action={
           <Link
-            className="inline-flex h-10 items-center gap-2 rounded-lg border border-line bg-white px-3.5 text-sm font-semibold text-navy-950 transition hover:border-emerald-700/30 hover:bg-mist"
+            className="inline-flex h-10 items-center gap-2 rounded-lg border border-line bg-white px-3.5 text-sm font-semibold text-navy-950 transition-colors hover:border-emerald-700/30 hover:bg-mist"
             to="/admin/audit"
           >
             <Activity aria-hidden="true" size={16} /> Audit history
@@ -171,40 +159,14 @@ export function AdminOverviewPage() {
               value={data.reports.open}
             />
           </section>
-          <div className="grid gap-5 xl:grid-cols-2">
+          <div className="grid gap-5 xl:grid-cols-3">
             <SectionCard>
               <SectionHeading
-                description="Current account totals by role from the admin dashboard endpoint."
+                description="Current accounts by role."
                 title="User distribution"
               />
               {roles.length ? (
-                <div
-                  className="h-72 w-full"
-                  role="img"
-                  aria-label="Donut chart of user counts by role"
-                >
-                  <ResponsiveContainer height="100%" width="100%">
-                    <PieChart>
-                      <Pie
-                        data={roles}
-                        dataKey="value"
-                        nameKey="name"
-                        innerRadius={68}
-                        outerRadius={102}
-                        paddingAngle={3}
-                      >
-                        {roles.map((entry, index) => (
-                          <Cell
-                            fill={colors[index % colors.length]}
-                            key={entry.name}
-                          />
-                        ))}
-                      </Pie>
-                      <Tooltip />
-                      <Legend />
-                    </PieChart>
-                  </ResponsiveContainer>
-                </div>
+                <DistributionValues rows={roles} />
               ) : (
                 <WorkspaceEmpty
                   title="No user records"
@@ -212,7 +174,7 @@ export function AdminOverviewPage() {
                 />
               )}
             </SectionCard>
-            <SectionCard>
+            <SectionCard className="xl:col-span-2">
               <SectionHeading
                 description="Top reported industries across the 100 most recently created listings."
                 title="Listings by industry"
@@ -236,39 +198,13 @@ export function AdminOverviewPage() {
                 retry={() => void listingSample.refetch()}
               />
             </SectionCard>
-            <SectionCard>
+            <SectionCard className="xl:col-span-2">
               <SectionHeading
                 description="A current snapshot. Drafts and archived listings are grouped as other statuses by the endpoint totals."
                 title="Listing status distribution"
               />
               {listingStatuses.length ? (
-                <div
-                  className="h-72 w-full"
-                  role="img"
-                  aria-label="Donut chart of listing counts by status"
-                >
-                  <ResponsiveContainer height="100%" width="100%">
-                    <PieChart>
-                      <Pie
-                        data={listingStatuses}
-                        dataKey="value"
-                        nameKey="name"
-                        innerRadius={68}
-                        outerRadius={102}
-                        paddingAngle={3}
-                      >
-                        {listingStatuses.map((entry, index) => (
-                          <Cell
-                            fill={colors[(index + 1) % colors.length]}
-                            key={entry.name}
-                          />
-                        ))}
-                      </Pie>
-                      <Tooltip />
-                      <Legend />
-                    </PieChart>
-                  </ResponsiveContainer>
-                </div>
+                <DistributionValues rows={listingStatuses} />
               ) : (
                 <WorkspaceEmpty
                   title="No listing records"
@@ -276,7 +212,7 @@ export function AdminOverviewPage() {
                 />
               )}
             </SectionCard>
-            <SectionCard className="xl:col-span-2">
+            <SectionCard className="xl:col-span-3">
               <SectionHeading
                 action={
                   <Link
@@ -382,45 +318,82 @@ function SampleDistribution({
       />
     );
   return (
-    <div
-      aria-label="Listing counts by category in the latest sample"
-      className="mt-4 h-64 w-full"
-      role="img"
-    >
-      <ResponsiveContainer height="100%" width="100%">
-        <BarChart
-          data={data}
-          layout="vertical"
-          margin={{ left: 4, right: 12, top: 4, bottom: 4 }}
-        >
-          <CartesianGrid
-            stroke="#E8ECE9"
-            strokeDasharray="3 3"
-            horizontal={false}
-          />
-          <XAxis
-            allowDecimals={false}
-            axisLine={false}
-            tickLine={false}
-            type="number"
-          />
-          <YAxis
-            axisLine={false}
-            dataKey="name"
-            tick={{ fill: "#526273", fontSize: 10 }}
-            tickLine={false}
-            type="category"
-            width={96}
-          />
-          <Tooltip />
-          <Bar
-            dataKey="count"
-            fill="#10B981"
-            name="Listings"
-            radius={[0, 4, 4, 0]}
-          />
-        </BarChart>
-      </ResponsiveContainer>
+    <div>
+      <div
+        aria-label="Listing counts by category in the latest sample"
+        className="mt-4 h-64 w-full"
+        role="img"
+      >
+        <ResponsiveContainer height="100%" width="100%">
+          <BarChart
+            data={data}
+            layout="vertical"
+            margin={{ left: 4, right: 12, top: 4, bottom: 4 }}
+          >
+            <CartesianGrid
+              stroke="#E8ECE9"
+              strokeDasharray="3 3"
+              horizontal={false}
+            />
+            <XAxis
+              allowDecimals={false}
+              axisLine={false}
+              tickLine={false}
+              type="number"
+            />
+            <YAxis
+              axisLine={false}
+              dataKey="name"
+              tick={{ fill: "#526273", fontSize: 12 }}
+              tickLine={false}
+              type="category"
+              width={96}
+            />
+            <Tooltip />
+            <Bar
+              isAnimationActive={false}
+              dataKey="count"
+              fill="#216047"
+              name="Listings"
+              radius={[0, 4, 4, 0]}
+            />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+      <details className="mt-3 text-sm">
+        <summary className="cursor-pointer text-forest">View values</summary>
+        <DistributionValues
+          rows={data.map(({ name, count }) => ({ name, value: count }))}
+        />
+      </details>
     </div>
+  );
+}
+
+function DistributionValues({
+  rows,
+}: {
+  rows: { name: string; value: number }[];
+}) {
+  const maximum = Math.max(1, ...rows.map((row) => row.value));
+  return (
+    <ul className="space-y-4 py-2">
+      {rows.map((row) => (
+        <li key={row.name}>
+          <dl className="flex justify-between gap-4 text-sm">
+            <dt>{row.name}</dt>
+            <dd className="font-medium tabular-nums">
+              {row.value.toLocaleString()}
+            </dd>
+          </dl>
+          <div className="mt-2 h-1 bg-mist" aria-hidden="true">
+            <div
+              className="h-1 bg-forest"
+              style={{ width: `${(row.value / maximum) * 100}%` }}
+            />
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }

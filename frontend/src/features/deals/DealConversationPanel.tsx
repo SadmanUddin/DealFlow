@@ -88,7 +88,7 @@ export function DealConversationPanel({
   const startMutation = useMutation({
     mutationFn: () => startDealConversation(deal.id),
     onSuccess: async () => {
-      setNotice("Your private buyer conversation is ready.");
+      setNotice("Your private deal conversation is ready.");
       setFailure("");
       await client.invalidateQueries({
         queryKey: ["deals", deal.id, "conversation"],
@@ -126,7 +126,7 @@ export function DealConversationPanel({
     <SectionCard>
       <SectionHeading
         description="Use this private thread to discuss the deal with the other participant."
-        title="Buyer conversation"
+        title="Deal conversation"
       />
       {notice ? (
         <p
@@ -168,7 +168,7 @@ export function DealConversationPanel({
                 <MessageSquareText aria-hidden="true" size={14} />{" "}
                 {startMutation.isPending
                   ? "Opening conversation…"
-                  : "Open buyer conversation"}
+                  : "Open deal conversation"}
               </Button>
             ) : undefined
           }
@@ -182,7 +182,7 @@ export function DealConversationPanel({
                 Conversation with{" "}
                 {conversation.participantName ?? "participant"}
               </p>
-              <p className="mt-1 text-[0.68rem] text-ink-soft">
+              <p className="mt-1 text-xs text-ink-soft">
                 {conversation.listingTitle}
               </p>
             </div>
@@ -231,6 +231,7 @@ export function DealConversationPanel({
               {messages.length ? (
                 <ol
                   aria-label="Conversation messages"
+                  tabIndex={0}
                   className="max-h-[28rem] space-y-3 overflow-y-auto pr-1"
                 >
                   {messages.map((message) => {
@@ -249,7 +250,7 @@ export function DealConversationPanel({
                             {message.senderId === currentUserId ? " · you" : ""}
                           </p>
                           <time
-                            className="text-[0.65rem] text-ink-faint"
+                            className="text-xs text-ink-faint"
                             dateTime={timestamp.dateTime}
                           >
                             {timestamp.label}
@@ -259,7 +260,7 @@ export function DealConversationPanel({
                           {message.content}
                         </p>
                         {message.readAt ? (
-                          <p className="mt-1 text-right text-[0.62rem] text-ink-faint">
+                          <p className="mt-1 text-right text-xs text-ink-faint">
                             Read
                           </p>
                         ) : null}
@@ -311,7 +312,7 @@ export function DealConversationPanel({
                   </p>
                 ) : null}
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-[0.65rem] text-ink-faint">
+                  <p className="text-xs text-ink-faint">
                     {messageContent.length}/10,000
                   </p>
                   <Button

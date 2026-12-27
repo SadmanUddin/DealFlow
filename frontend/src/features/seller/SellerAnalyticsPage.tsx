@@ -197,7 +197,7 @@ export function SellerAnalyticsPage() {
               }
             />
           </section>
-          <div className="grid min-w-0 gap-5 xl:grid-cols-2">
+          <div className="grid min-w-0 gap-5">
             <TrendChart data={analytics} views />
             <TrendChart data={analytics} />
           </div>
@@ -273,10 +273,10 @@ function TrendChart({
       <XAxis
         dataKey="date"
         tickFormatter={tooltipDate}
-        tick={{ fontSize: 11 }}
+        tick={{ fontSize: 12 }}
         minTickGap={24}
       />
-      <YAxis allowDecimals={false} width={44} tick={{ fontSize: 11 }} />
+      <YAxis allowDecimals={false} width={44} tick={{ fontSize: 12 }} />
       <Tooltip labelFormatter={tooltipDate} />
     </>
   );
@@ -345,6 +345,53 @@ function TrendChart({
           </ResponsiveContainer>
         </div>
       )}
+      {!noData && (
+        <details className="mt-4 text-sm">
+          <summary className="cursor-pointer text-forest">
+            View chart values
+          </summary>
+          <div
+            className="mt-3 overflow-x-auto"
+            tabIndex={0}
+            role="region"
+            aria-label={`${title} values`}
+          >
+            <table className="w-full text-left text-sm">
+              <caption className="sr-only">{title} by date</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Date (UTC)</th>
+                  {views ? (
+                    <th scope="col">Views</th>
+                  ) : (
+                    <>
+                      <th scope="col">Inquiries</th>
+                      <th scope="col">Buyer offers</th>
+                    </>
+                  )}
+                </tr>
+              </thead>
+              <tbody>
+                {data.trends.map((row) => (
+                  <tr key={row.date} className="border-t border-line">
+                    <th scope="row" className="font-normal">
+                      {formatDate(row.date)}
+                    </th>
+                    {views ? (
+                      <td>{display(row.views)}</td>
+                    ) : (
+                      <>
+                        <td>{display(row.inquiries)}</td>
+                        <td>{display(row.offers)}</td>
+                      </>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      )}
     </SectionCard>
   );
 }
@@ -354,7 +401,7 @@ function ActivityFunnel({ data }: { data: SellerAnalytics }) {
   return (
     <SectionCard>
       <SectionHeading
-        title="Acquisition activity funnel"
+        title="Acquisition activity"
         description="Each stage is counted independently. These totals describe activity across your listings and cannot establish an individual buyer journey."
       />
       <ol className="mt-4 space-y-3">
@@ -565,7 +612,7 @@ function ListingComparison({
                   className="text-sm font-semibold text-emerald-800 underline"
                   to={`/seller/analytics/listings/${id}?range=${range}`}
                 >
-                  View analytics<span className="sr-only"> for {name}</span>
+                  View analytics <span className="sr-only">for {name}</span>
                 </Link>
               </div>
             ))}

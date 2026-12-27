@@ -10,6 +10,7 @@ beforeEach(() => {
   vi.stubEnv('CORS_ORIGINS', 'https://dealflow.example.test');
   vi.stubEnv('FRONTEND_URL', 'https://dealflow.example.test');
   vi.stubEnv('DOCUMENT_STORAGE_DRIVER', 'r2');
+  vi.stubEnv('R2_ENDPOINT', 'https://storage.example.test');
   for (const key of [
     'R2_ACCOUNT_ID',
     'R2_ACCESS_KEY_ID',
@@ -30,6 +31,15 @@ it('rejects insecure production browser and email-link origins', () => {
   expect(() => getEnvironment()).toThrow(/HTTPS in production/);
   vi.stubEnv('CORS_ORIGINS', 'https://dealflow.example.test');
   vi.stubEnv('FRONTEND_URL', 'https://dealflow.example.test');
+  expect(getEnvironment().NODE_ENV).toBe('production');
+});
+
+it('rejects an insecure production storage endpoint', () => {
+  vi.stubEnv('R2_ENDPOINT', 'http://127.0.0.1:8089');
+  expect(() => getEnvironment()).toThrow(
+    'R2_ENDPOINT must use HTTPS in production'
+  );
+  vi.stubEnv('R2_ENDPOINT', 'https://storage.example.test');
   expect(getEnvironment().NODE_ENV).toBe('production');
 });
 

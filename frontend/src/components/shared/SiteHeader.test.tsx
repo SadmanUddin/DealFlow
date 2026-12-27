@@ -92,6 +92,26 @@ beforeEach(() => {
 });
 
 describe("public navigation and logout", () => {
+  it("closes mobile navigation with Escape after focus leaves the header", async () => {
+    const userActions = userEvent.setup();
+    renderApp();
+    await screen.findByRole("link", { name: "My workspace" });
+    await userActions.click(
+      screen.getByRole("button", { name: "Open navigation menu" }),
+    );
+    expect(
+      screen.getByRole("navigation", { name: "Mobile navigation" }),
+    ).toBeInTheDocument();
+    screen.getByRole("searchbox", { name: "Search businesses" }).focus();
+    await userActions.keyboard("{Escape}");
+    expect(
+      screen.queryByRole("navigation", { name: "Mobile navigation" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Open navigation menu" }),
+    ).toHaveFocus();
+  });
+
   it("opens an accessible logout confirmation and cancellation keeps the session", async () => {
     const userActions = userEvent.setup();
     renderApp();

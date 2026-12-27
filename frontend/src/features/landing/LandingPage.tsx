@@ -76,7 +76,7 @@ export function LandingPage() {
         <div className="page-container">
           <h2
             id="journeys"
-            className="editorial-title mb-8 text-4xl sm:text-6xl"
+            className="editorial-title mb-8 text-4xl sm:text-5xl"
           >
             Choose your next step
           </h2>
@@ -84,7 +84,7 @@ export function LandingPage() {
             {paths.map((path) => (
               <article
                 key={path.path}
-                className="overflow-hidden rounded-2xl border border-line bg-ivory"
+                className="overflow-hidden rounded-xl border border-line bg-ivory"
               >
                 <img
                   className="aspect-[2/1] w-full object-cover"
@@ -119,11 +119,11 @@ export function LandingPage() {
         <div className="page-container">
           <h2
             id="process-heading"
-            className="editorial-title max-w-xl text-4xl sm:text-6xl"
+            className="editorial-title max-w-xl text-4xl sm:text-5xl"
           >
             From first look to closing
           </h2>
-          <ol className="mt-8 grid gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-2 lg:grid-cols-3">
+          <ol className="mt-8 grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-2 lg:grid-cols-3">
             {steps.map(({ icon: Icon, title, text }) => (
               <li key={title} className="bg-white p-5 sm:p-7">
                 <div className="grid size-10 place-items-center rounded-lg bg-mist text-forest">
@@ -145,7 +145,7 @@ export function LandingPage() {
         <div className="page-container grid items-start gap-8 lg:grid-cols-[1fr_1.05fr]">
           <h2
             id="private-heading"
-            className="editorial-title max-w-[15ch] text-4xl sm:text-6xl"
+            className="editorial-title max-w-[15ch] text-4xl sm:text-5xl"
           >
             A public listing. A private deal.
           </h2>
@@ -185,15 +185,15 @@ export function LandingPage() {
         </div>
       </section>
       <section
-        className="bg-forest py-12 text-white sm:py-17"
+        className="bg-forest py-12 text-white sm:py-16"
         aria-labelledby="next-step-heading"
       >
         <div className="page-container flex flex-wrap items-center justify-between gap-6">
           <h2
             id="next-step-heading"
-            className="editorial-title max-w-xl text-4xl sm:text-6xl"
+            className="editorial-title max-w-xl text-4xl sm:text-5xl"
           >
-            Ready to take the next step?
+            Your next move starts here
           </h2>
           <div className="flex flex-wrap gap-3">
             <Button asChild className="bg-white text-forest hover:bg-mist">

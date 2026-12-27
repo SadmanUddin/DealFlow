@@ -92,16 +92,19 @@ export function WorkspaceLayout({ role }: { role: UserRole }) {
   const Icon = current?.icon ?? LayoutDashboard;
   const workspaceLinks = <WorkspaceNavigation links={links} />;
   return (
-    <div className="min-h-screen bg-paper text-navy-950">
-      <SiteHeader />
+    <div className="workspace-shell min-h-screen text-navy-950">
+      <a className="skip-link" href="#main-content">
+        Skip to workspace
+      </a>
+      <SiteHeader workspace />
       <div className="mx-auto grid w-full max-w-[94rem] min-w-0 lg:grid-cols-[15.5rem_minmax(0,1fr)]">
         <aside
           className="min-w-0 border-b border-line bg-white lg:border-r lg:border-b-0"
           aria-label={roleLabel[role]}
         >
-          <div className="hidden lg:sticky lg:top-[4.5rem] lg:flex lg:max-h-[calc(100dvh-4.5rem)] lg:min-h-[32rem] lg:flex-col lg:overflow-y-auto lg:px-4 lg:py-7">
-            <div className="mb-6 flex items-center gap-3 rounded-xl bg-navy-950 px-3 py-3 text-white">
-              <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-white/10 text-emerald-200">
+          <div className="hidden lg:sticky lg:top-16 lg:flex lg:max-h-[calc(100dvh-4rem)] lg:min-h-[32rem] lg:flex-col lg:overflow-y-auto lg:px-4 lg:py-6">
+            <div className="mb-6 flex items-center gap-3 border-b border-line px-2 pb-5 text-navy-950">
+              <span className="grid size-9 shrink-0 place-items-center rounded-lg text-forest">
                 {role === "admin" ? (
                   <ShieldCheck size={18} aria-hidden="true" />
                 ) : (
@@ -140,7 +143,7 @@ export function WorkspaceLayout({ role }: { role: UserRole }) {
           </details>
         </aside>
         <main
-          className="min-w-0 px-4 py-7 sm:px-6 lg:px-8 lg:py-9 xl:px-10"
+          className="min-w-0 px-4 py-8 sm:px-6 lg:px-8 xl:px-10"
           id="main-content"
           tabIndex={-1}
         >
@@ -164,7 +167,7 @@ function WorkspaceNavigation({
       {links.map(({ icon: Icon, label, to, end, badge = 0 }) => (
         <NavLink
           className={({ isActive }) =>
-            `flex min-h-11 min-w-0 items-center gap-2.5 rounded-lg border px-2.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-emerald-800 ${isActive ? "border-emerald-100 bg-emerald-50 font-semibold text-emerald-950" : "border-transparent text-ink-soft hover:bg-paper hover:text-navy-950"}`
+            `flex min-h-11 min-w-0 items-center lg:min-h-9 gap-2.5 rounded-lg border px-2.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-emerald-800 ${isActive ? "border-emerald-100 bg-emerald-50 font-medium text-emerald-950" : "border-transparent text-ink-soft hover:bg-paper hover:text-navy-950"}`
           }
           end={end}
           key={to}
@@ -175,7 +178,7 @@ function WorkspaceNavigation({
           {badge > 0 ? (
             <span
               aria-label={`${badge} unread notifications`}
-              className="ml-auto rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-950"
+              className="ml-auto rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-950"
             >
               {badge > 99 ? "99+" : badge}
             </span>

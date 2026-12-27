@@ -2,7 +2,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router";
+import { createMemoryRouter, MemoryRouter, Route, Routes } from "react-router";
+import { RouterProvider } from "react-router/dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "./AuthProvider";
 import {
@@ -12,7 +13,7 @@ import {
   ResetPasswordPage,
   VerifyEmailPage,
 } from "./AuthPages";
-import { RequireAuth } from "./RouteGuards";
+import { RequireAuth, RequireGuest } from "./RouteGuards";
 import { AccountPage } from "@/features/account/AccountPage";
 import { SiteHeader } from "@/components/shared/SiteHeader";
 import { apiClient } from "@/lib/api-client";
@@ -74,7 +75,24 @@ function renderApp(element: React.ReactNode, initialPath = "/") {
   return { ...rendered, queryClient };
 }
 
+function renderDataApp(element: React.ReactNode, initialPath: string) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  const router = createMemoryRouter([{ path: "*", element }], {
+    initialEntries: [initialPath],
+  });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <RouterProvider router={router} />
+      </AuthProvider>
+    </QueryClientProvider>,
+  );
+}
+
 beforeEach(() => {
+  sessionStorage.clear();
   apiMocks.restoreSession.mockResolvedValue(null);
   apiMocks.signIn.mockReset();
   apiMocks.signUp.mockReset();
@@ -95,6 +113,78 @@ beforeEach(() => {
 });
 
 describe("authentication pages", () => {
+  it("returns to the public marketplace when signing out from a protected workspace", async () => {
+    const user = userEvent.setup();
+    apiMocks.restoreSession.mockResolvedValueOnce(buyer);
+    apiMocks.signOut.mockResolvedValueOnce(undefined);
+    renderDataApp(
+      <Routes>
+        <Route
+          path="/buyer"
+          element={
+            <RequireAuth>
+              <SiteHeader workspace />
+              <p>Private workspace</p>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/marketplace"
+          element={<p>Public marketplace destination</p>}
+        />
+        <Route path="/login" element={<p>Sign-in destination</p>} />
+      </Routes>,
+      "/buyer",
+    );
+    await user.click(await screen.findByRole("button", { name: "Sign out" }));
+    await user.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "Sign out",
+      }),
+    );
+    expect(
+      await screen.findByText("Public marketplace destination"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Private workspace")).not.toBeInTheDocument();
+  });
+
+  it("returns to the protected destination when sign-in updates the guest guard", async () => {
+    const user = userEvent.setup();
+    apiMocks.signIn.mockResolvedValueOnce(buyer);
+    renderApp(
+      <Routes>
+        <Route
+          path="/buyer/deals/7"
+          element={
+            <RequireAuth>
+              <p>Requested acquisition workspace</p>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/login"
+          element={
+            <RequireGuest>
+              <LoginPage />
+            </RequireGuest>
+          }
+        />
+        <Route path="/account" element={<p>Account destination</p>} />
+      </Routes>,
+      "/buyer/deals/7",
+    );
+    await user.type(
+      await screen.findByLabelText("Email address"),
+      "alex@example.com",
+    );
+    await user.type(screen.getByLabelText("Password"), "long-secure-password");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(
+      await screen.findByText("Requested acquisition workspace"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Account destination")).not.toBeInTheDocument();
+  });
+
   it("distinguishes a missing administrator MFA route from unavailable enrollment", async () => {
     const admin = { ...buyer, role: "admin" as const };
     apiMocks.restoreSession.mockResolvedValue(admin);
@@ -271,7 +361,7 @@ describe("authentication pages", () => {
       await screen.findByRole("button", { name: "Verify email" }),
     );
     expect(
-      await screen.findByText("Your account has been successfully verified!"),
+      await screen.findByText("Your email is verified"),
     ).toBeInTheDocument();
     expect(
       screen.getByText(
@@ -688,7 +778,7 @@ describe("backend-supported recovery and verification forms", () => {
       await screen.findByRole("button", { name: "Verify email" }),
     );
     expect(await screen.findByRole("status")).toHaveTextContent(
-      "Your account has been successfully verified!",
+      "Your email is verified",
     );
     expect(apiMocks.verifyEmail.mock.calls[0]?.[0]).toBe(
       "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",

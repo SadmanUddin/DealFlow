@@ -50,8 +50,18 @@ export function SellerInquiryDetailPage() {
   const [notice, setNotice] = useState("");
   const [deleting, setDeleting] = useState<ConversationDocument | null>(null);
   const inquiryQuery = useQuery({
-    queryKey: ["seller", "inquiries", 1, 100],
-    queryFn: () => listInquiries(1, 100),
+    queryKey: ["seller", "inquiries", "detail", id],
+    queryFn: async ({ signal }) => {
+      let page = 1;
+      while (true) {
+        signal.throwIfAborted();
+        const result = await listInquiries(page, 100);
+        const record = result.conversations.find((item) => item.id === id);
+        if (record || page >= result.pagination.totalPages)
+          return { ...result, conversations: record ? [record] : [] };
+        page++;
+      }
+    },
     staleTime: 10_000,
   });
   const inquiry = inquiryQuery.data?.conversations.find(
@@ -235,7 +245,7 @@ export function SellerInquiryDetailPage() {
               >
                 {messagesQuery.isFetchingNextPage
                   ? "Loading…"
-                  : "Load older messages"}
+                  : "Load more messages"}
               </Button>
             ) : null}
             <ol aria-label="Conversation messages" className="mt-4 space-y-3">
@@ -244,7 +254,7 @@ export function SellerInquiryDetailPage() {
                   className={`max-w-[90%] rounded-xl border p-3 sm:max-w-[78%] ${item.senderId === user?.id ? "ml-auto border-emerald-200 bg-emerald-50" : "border-line bg-[#F7F9F7]"}`}
                   key={item.id}
                 >
-                  <p className="mb-1 text-[0.68rem] font-semibold text-ink-soft">
+                  <p className="mb-1 text-xs font-semibold text-ink-soft">
                     {item.senderId === user?.id ? "You" : "Buyer participant"} ·{" "}
                     {new Intl.DateTimeFormat(undefined, {
                       dateStyle: "medium",
@@ -257,7 +267,7 @@ export function SellerInquiryDetailPage() {
                 </li>
               ))}
             </ol>
-            {!messageRows.length && !messagesQuery.isPending ? (
+            {!messageRows.length && messagesQuery.isSuccess ? (
               <p className="mt-5 rounded-lg bg-mist px-4 py-5 text-sm text-ink-soft">
                 No messages in this conversation yet.
               </p>
@@ -371,8 +381,8 @@ export function SellerInquiryDetailPage() {
                 ))}
               </ul>
             ) : null}
-            {!documentsQuery.data?.documents.length &&
-            !documentsQuery.isPending ? (
+            {documentsQuery.isSuccess &&
+            !documentsQuery.data?.documents.length ? (
               <p className="mt-4 text-sm text-ink-soft">
                 No shared documents in this conversation.
               </p>

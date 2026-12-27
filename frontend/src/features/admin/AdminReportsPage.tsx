@@ -1,3 +1,4 @@
+import { useSearchDraft } from "@/components/shared/useSearchDraft";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
@@ -45,7 +46,7 @@ export function AdminReportsPage() {
   )
     ? (params.get("category") as (typeof reportCategories)[number])
     : "all";
-  const [input, setInput] = useState(q);
+  const [input, setInput] = useSearchDraft(q);
   const [selected, setSelected] = useState<{
     report: AdminReport;
     status: ActionStatus;
@@ -370,7 +371,7 @@ function TargetLink({ report }: { report: AdminReport }) {
   return report.listingId ? (
     <Link
       className="shrink-0 text-xs font-semibold text-emerald-800 hover:underline"
-      to="/admin/moderation"
+      to={`/admin/moderation?status=all&listing=${report.listingId}`}
     >
       Review listings · #{report.listingId}
     </Link>

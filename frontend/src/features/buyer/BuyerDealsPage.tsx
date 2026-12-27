@@ -160,7 +160,7 @@ export function BuyerDealsPage({
                           {listing?.industry ? `${listing.industry} · ` : ""}
                           {listing?.location ?? "Business listing"}
                         </p>
-                        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.68rem] text-ink-faint">
+                        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-faint">
                           <span>Started {dateLabel(deal.created_at)}</span>
                           <span>Updated {dateLabel(deal.updated_at)}</span>
                           {view !== "completed" && listing ? (

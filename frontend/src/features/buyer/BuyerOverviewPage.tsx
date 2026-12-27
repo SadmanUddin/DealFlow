@@ -20,7 +20,6 @@ import {
   WorkspacePageHeader,
   WorkspaceSkeleton,
 } from "@/components/shared/workspace/WorkspaceUI";
-import { useAuth } from "@/features/auth/useAuth";
 import { listDeals } from "@/features/deals/api";
 import { listFavorites, listNotifications } from "./api";
 import { ListingCard } from "@/features/marketplace/ListingCard";
@@ -32,7 +31,6 @@ function shortDate(value: string | Date) {
 }
 
 export function BuyerOverviewPage() {
-  const { user } = useAuth();
   const savedQuery = useQuery({
     queryKey: ["buyer", "favorites", 1, 100],
     queryFn: () => listFavorites(1, 100),
@@ -60,7 +58,6 @@ export function BuyerOverviewPage() {
     savedQuery.isPending || dealsQuery.isPending || notificationQuery.isPending;
   const hasError =
     savedQuery.isError || dealsQuery.isError || notificationQuery.isError;
-  const name = user?.name?.trim().split(/\s+/)[0];
 
   return (
     <>
@@ -68,7 +65,7 @@ export function BuyerOverviewPage() {
         featured
         description="A clear view of the businesses you’re considering and the acquisitions in progress."
         eyebrow="Buyer workspace"
-        title={`Welcome${name ? ` back, ${name}` : " back"}`}
+        title="Acquisition overview"
         action={
           <Button asChild variant="accent">
             <Link to="/marketplace">
@@ -96,7 +93,7 @@ export function BuyerOverviewPage() {
         <div className="space-y-8">
           <section
             aria-label="Buyer summary"
-            className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
+            className="workspace-overview-metrics"
           >
             <MetricCard
               detail="Published businesses you saved"
@@ -145,6 +142,7 @@ export function BuyerOverviewPage() {
               <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {savedQuery.data.favorites.slice(0, 3).map((favorite) => (
                   <ListingCard
+                    financialsAvailable={false}
                     key={favorite.id}
                     listing={{
                       id: favorite.listingId,
@@ -290,7 +288,7 @@ function NotificationsPreview() {
             <p className="break-words text-xs font-semibold text-navy-950">
               {notification.type.replaceAll(".", " ").replaceAll("_", " ")}
             </p>
-            <p className="mt-1 text-[0.7rem] text-ink-soft">
+            <p className="mt-1 text-xs text-ink-soft">
               {shortDate(notification.createdAt)}
             </p>
           </div>

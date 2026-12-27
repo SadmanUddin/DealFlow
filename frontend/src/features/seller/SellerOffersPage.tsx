@@ -91,9 +91,11 @@ export function SellerOffersPage() {
   const selectedListing = selected
     ? listingById.get(selected.listing_id)
     : undefined;
-  const allOffers = offerQueries.flatMap((query) => query.data?.offers ?? []);
-  const incoming = allOffers.filter(
+  const incoming = (selectedOffersQuery?.data?.offers ?? []).filter(
     (offer) => offer.status === "pending" && offer.created_by !== user?.id,
+  );
+  const ownPending = selectedOffersQuery?.data?.offers.some(
+    (offer) => offer.status === "pending" && offer.created_by === user?.id,
   );
   const filteredDeals = deals.filter((deal) => {
     const needle = search.trim().toLocaleLowerCase();
@@ -194,7 +196,15 @@ export function SellerOffersPage() {
                 value={search}
               />
             </label>
-            <nav aria-label="Acquisitions with offers" className="space-y-1">
+            <nav
+              aria-label="Acquisitions with offers"
+              className="max-h-80 space-y-1 overflow-y-auto xl:max-h-[38rem]"
+            >
+              {!filteredDeals.length && (
+                <p className="p-3 text-sm text-ink-soft" role="status">
+                  No deals match this search
+                </p>
+              )}
               {filteredDeals.map((deal) => {
                 const pending = offerQueries[
                   deals.indexOf(deal)
@@ -223,7 +233,7 @@ export function SellerOffersPage() {
                       </span>
                       <StatusBadge status={deal.status} />
                     </span>
-                    <span className="mt-1.5 flex items-center justify-between text-[0.68rem] text-ink-soft">
+                    <span className="mt-1.5 flex items-center justify-between text-xs text-ink-soft">
                       <span>{deal.buyer_name ?? "Buyer"}</span>
                       {pending ? (
                         <span className="font-semibold text-emerald-800">
@@ -245,7 +255,7 @@ export function SellerOffersPage() {
                 >
                   Previous
                 </Button>
-                <span className="text-[0.68rem] text-ink-soft">
+                <span className="text-xs text-ink-soft">
                   Page {page} of {dealsQuery.data.pagination.totalPages}
                 </span>
                 <Button
@@ -318,7 +328,7 @@ export function SellerOffersPage() {
               {selectedOffersQuery?.data && negotiable.has(selected.status) ? (
                 <SectionCard>
                   <SectionHeading
-                    description="Choose a pending offer to propose revised terms."
+                    description="Review the current proposal or submit revised terms for this deal."
                     title="Respond or counteroffer"
                   />
                   {incoming[0] && incoming[0].deal_id === selected.id ? (
@@ -373,13 +383,22 @@ export function SellerOffersPage() {
                       ) : null}
                     </div>
                   ) : null}
+                  {ownPending && (
+                    <p className="mt-3 text-sm text-ink-soft">
+                      Your offer is awaiting a response. Open the deal to review
+                      or withdraw it.
+                    </p>
+                  )}
                   {selectedListing ? (
                     <div className="mt-5">
                       <OfferComposer
+                        key={`${selected.id}-${incoming[0]?.id ?? "new"}`}
+                        confirmBeforeSubmit
                         askingPrice={selectedListing.askingPrice}
                         listingCurrency={selectedListing.currency}
                         disabled={
                           !negotiable.has(selected.status) ||
+                          Boolean(ownPending) ||
                           createOfferMutation.isPending
                         }
                         parentOfferId={
@@ -413,7 +432,7 @@ export function SellerOffersPage() {
           }
           description={
             confirm.kind === "accept"
-              ? "Accepting this proposal is consequential. DealFlow will apply the permitted deal transition after the server confirms."
+              ? "Accept this offer? The other participant will see the accepted terms in the acquisition workspace."
               : "Reject this proposal? The other deal participant will see the updated negotiation status."
           }
           error={
@@ -428,7 +447,12 @@ export function SellerOffersPage() {
               ? "Accept this offer?"
               : "Reject this offer?"
           }
-        />
+        >
+          <p className="financial-summary py-4 text-xl font-medium tabular-nums">
+            {formatListingMoney(confirm.offer.amount, confirm.offer.currency)} ·{" "}
+            {confirm.offer.currency}
+          </p>
+        </ConfirmDialog>
       ) : null}
     </>
   );

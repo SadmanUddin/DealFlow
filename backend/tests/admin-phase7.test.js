@@ -4,6 +4,8 @@ import jwt from 'jsonwebtoken';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import { Readable } from 'node:stream';
+import { setDocumentStorageAdapter } from '#services/document-storage.service.js';
 
 process.env.NODE_ENV = 'test';
 process.env.PORT = '3000';
@@ -853,5 +855,130 @@ describe('Phase 7 dashboard and audit APIs', () => {
     expect(recovery).toContain('UPDATE public.auth_sessions');
     expect(migration).toContain('BEFORE UPDATE OR DELETE ON admin_audit_logs');
     expect(migration).toContain('users_protect_last_active_admin');
+  });
+});
+
+describe('administrator listing image authorization', () => {
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  let download;
+  beforeEach(() => {
+    mock.databaseState.business_listings.push({
+      id: 12,
+      seller_id: 2,
+      status: 'pending',
+      image_key: 'listing-images/2/moderation-only',
+      image_mime_type: 'image/png',
+    });
+    download = vi.fn(async () => Readable.from([png]));
+    setDocumentStorageAdapter({ download });
+  });
+  it.each(['pending', 'rejected', 'suspended', 'published', 'sold'])(
+    'streams a %s listing image privately to an authenticated administrator',
+    async status => {
+      mock.databaseState.business_listings[0].status = status;
+      const response = await request(app)
+        .get('/api/admin/listings/12/image')
+        .set('Cookie', cookieFor(3).cookie)
+        .set('If-None-Match', 'untrusted-validator');
+      expect(response.status).toBe(200);
+      expect(response.headers['cache-control']).toBe('private, no-store');
+      expect(response.headers.vary).toContain('Cookie');
+      expect(response.headers.etag).toBeUndefined();
+      expect(response.body).toEqual(png);
+      expect(download).toHaveBeenCalledExactlyOnceWith(
+        'listing-images/2/moderation-only'
+      );
+    }
+  );
+  it.each([
+    [null, 401],
+    [1, 403],
+    [2, 403],
+    [4, 403],
+  ])('denies identity %s before storage access', async (id, status) => {
+    const call = request(app).get('/api/admin/listings/12/image');
+    if (id) call.set('Cookie', cookieFor(id).cookie);
+    expect((await call).status).toBe(status);
+    expect(download).not.toHaveBeenCalled();
+  });
+  it.each(['draft', 'archived'])(
+    'does not expose %s images through moderation',
+    async status => {
+      mock.databaseState.business_listings[0].status = status;
+      expect(
+        (
+          await request(app)
+            .get('/api/admin/listings/12/image')
+            .set('Cookie', cookieFor(3).cookie)
+        ).status
+      ).toBe(404);
+      expect(download).not.toHaveBeenCalled();
+    }
+  );
+  it('uses the current server-side role and session validity', async () => {
+    mock.databaseState.users.find(user => user.id === 3).role = 'buyer';
+    expect(
+      (
+        await request(app)
+          .get('/api/admin/listings/12/image')
+          .set('Cookie', cookieFor(3).cookie)
+      ).status
+    ).toBe(403);
+    mock.databaseState.users.find(user => user.id === 3).role = 'admin';
+    mock.databaseState.auth_sessions.find(
+      session => session.user_id === 3
+    ).revoked_at = new Date();
+    expect(
+      (
+        await request(app)
+          .get('/api/admin/listings/12/image')
+          .set('Cookie', cookieFor(3).cookie)
+      ).status
+    ).toBe(401);
+    expect(download).not.toHaveBeenCalled();
+  });
+  it('keeps the existing public and owner image restrictions', async () => {
+    for (const id of [null, 1, 3, 4]) {
+      const call = request(app).get('/api/listings/12/image');
+      if (id) call.set('Cookie', cookieFor(id).cookie);
+      expect((await call).status).toBe(404);
+    }
+    expect(download).not.toHaveBeenCalled();
+    expect(
+      (
+        await request(app)
+          .get('/api/listings/12/image')
+          .set('Cookie', cookieFor(2).cookie)
+      ).status
+    ).toBe(200);
+    mock.databaseState.business_listings[0].status = 'published';
+    expect((await request(app).get('/api/listings/12/image')).status).toBe(200);
+  });
+  it('validates listing identifiers and never accepts arbitrary storage keys', async () => {
+    expect(
+      (
+        await request(app)
+          .get('/api/admin/listings/not-an-id/image')
+          .set('Cookie', cookieFor(3).cookie)
+      ).status
+    ).toBe(400);
+    expect(
+      (
+        await request(app)
+          .get('/api/admin/listings/999/image')
+          .set('Cookie', cookieFor(3).cookie)
+      ).status
+    ).toBe(404);
+    expect(download).not.toHaveBeenCalled();
+    expect(
+      (
+        await request(app)
+          .get('/api/admin/listings/12/image?key=documents/private.pdf')
+          .set('Cookie', cookieFor(3).cookie)
+      ).status
+    ).toBe(200);
+    expect(download).toHaveBeenCalledExactlyOnceWith(
+      'listing-images/2/moderation-only'
+    );
   });
 });

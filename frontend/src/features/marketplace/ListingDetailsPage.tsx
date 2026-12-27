@@ -43,12 +43,12 @@ function ListingDetailSkeleton() {
       <div className="h-4 w-32 animate-pulse rounded bg-mist" />
       <div className="mt-7 h-64 animate-pulse rounded-[1.75rem] bg-mist sm:h-80" />
       <div className="mt-7 grid gap-6 lg:grid-cols-[1fr_21rem]">
-        <div className="space-y-4 rounded-2xl border border-line bg-white p-6 sm:p-8">
+        <div className="space-y-4 rounded-xl border border-line bg-white p-6 sm:p-8">
           <div className="h-8 w-2/3 animate-pulse rounded bg-mist" />
           <div className="h-4 w-1/3 animate-pulse rounded bg-mist" />
           <div className="mt-8 h-28 animate-pulse rounded bg-mist" />
         </div>
-        <div className="h-56 animate-pulse rounded-2xl bg-mist" />
+        <div className="h-56 animate-pulse rounded-xl bg-mist" />
       </div>
     </div>
   );
@@ -79,7 +79,7 @@ function ListingNotFound() {
   return (
     <section className="page-container grid min-h-[65vh] place-items-center py-16">
       <div className="max-w-lg text-center">
-        <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-emerald-50 text-emerald-800">
+        <span className="mx-auto grid size-14 place-items-center rounded-xl bg-emerald-50 text-emerald-800">
           <Building2 aria-hidden="true" size={24} />
         </span>
         <p className="eyebrow mt-6 text-emerald-800">Listing unavailable</p>
@@ -232,7 +232,7 @@ export function ListingDetailsPage() {
   return (
     <article className="page-container py-8 sm:py-12">
       <Link
-        className="inline-flex items-center gap-2 rounded-lg py-2 text-sm font-semibold text-emerald-800 transition hover:text-emerald-900 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-emerald-700/20"
+        className="inline-flex items-center gap-2 rounded-lg py-2 text-sm font-semibold text-emerald-800 transition-colors hover:text-emerald-900 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-emerald-700/20"
         to="/marketplace"
       >
         <ArrowLeft aria-hidden="true" size={16} /> Back to marketplace
@@ -243,7 +243,7 @@ export function ListingDetailsPage() {
           <Badge className="border-emerald-200 bg-emerald-50 text-emerald-900">
             Available for acquisition
           </Badge>
-          <h1 className="mt-4 max-w-5xl break-words font-display text-5xl leading-[0.98] tracking-[-0.035em] text-navy-950 sm:text-6xl lg:text-7xl">
+          <h1 className="mt-4 max-w-5xl break-words font-display text-5xl leading-[1.08] tracking-[-0.025em] text-navy-950 sm:text-5xl lg:text-6xl">
             {listing.title}
           </h1>
           <ul
@@ -293,7 +293,7 @@ export function ListingDetailsPage() {
 
       <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)]">
         <figure className="min-w-0 lg:col-start-1 lg:row-start-1">
-          <div className="relative aspect-[16/9] overflow-hidden rounded-2xl border border-line">
+          <div className="relative aspect-[16/9] overflow-hidden rounded-xl border border-line">
             <ListingMedia
               industry={listing.industry}
               title={listing.title}
@@ -316,15 +316,13 @@ export function ListingDetailsPage() {
             </figcaption>
           )}
         </figure>
-        <aside className="min-w-0 rounded-2xl border border-emerald-900/15 bg-white p-5 shadow-card sm:p-6 lg:sticky lg:top-24 lg:col-start-2 lg:row-span-3 lg:row-start-1">
+        <aside className="min-w-0 rounded-xl border border-emerald-900/15 bg-white p-5 shadow-card sm:p-6 lg:sticky lg:top-24 lg:col-start-2 lg:row-span-3 lg:row-start-1">
           <div className="flex items-center gap-3 border-b border-line pb-4">
             <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-900">
               <Building2 aria-hidden="true" size={20} />
             </span>
             <div className="min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-wide text-emerald-900">
-                Seller
-              </p>
+              <p className="text-xs font-medium text-emerald-900">Seller</p>
               <p className="break-words text-sm font-medium text-ink-soft">
                 Published by {listing.sellerName || "the seller"}
               </p>
@@ -393,8 +391,8 @@ export function ListingDetailsPage() {
                 onClick={() =>
                   favoriteMutation.mutate(Boolean(listing.isFavorite))
                 }
-                size="lg"
-                variant="outline"
+                size="sm"
+                variant="ghost"
               >
                 <Heart
                   aria-hidden="true"
@@ -407,8 +405,8 @@ export function ListingDetailsPage() {
               </Button>
             ) : null}
             {user?.role === "buyer" ? (
-              <Button asChild size="lg" variant="outline">
-                <Link to="/buyer/saved">Saved businesses</Link>
+              <Button asChild size="sm" variant="ghost">
+                <Link to="/buyer/saved">View saved businesses</Link>
               </Button>
             ) : user ? (
               <Button asChild size="lg" variant="outline">
@@ -416,7 +414,12 @@ export function ListingDetailsPage() {
               </Button>
             ) : (
               <Button asChild size="lg" variant="outline">
-                <Link to="/register">Create an account</Link>
+                <Link
+                  to="/register?role=buyer"
+                  state={{ from: { pathname: `/listings/${listing.id}` } }}
+                >
+                  Create a buyer account
+                </Link>
               </Button>
             )}
           </div>
@@ -564,7 +567,7 @@ export function ListingDetailsPage() {
             </div>
           ) : null}
         </aside>
-        <section className="lg:col-start-1 lg:row-start-2 min-w-0 rounded-2xl border border-line bg-white p-5 sm:p-7">
+        <section className="lg:col-start-1 lg:row-start-2 min-w-0 rounded-xl border border-line bg-white p-5 sm:p-7">
           <h2 className="font-display text-3xl leading-tight text-navy-950">
             Financial information
           </h2>
@@ -585,7 +588,7 @@ export function ListingDetailsPage() {
             {financialDisclosure} Currency: {listing.currency}.
           </p>
         </section>
-        <section className="lg:col-start-1 lg:row-start-3 min-w-0 rounded-2xl border border-line bg-white p-5 sm:p-7">
+        <section className="lg:col-start-1 lg:row-start-3 min-w-0 rounded-xl border border-line bg-white p-5 sm:p-7">
           <h2 className="font-display text-3xl leading-tight text-navy-950">
             About this business
           </h2>

@@ -82,7 +82,7 @@ export function SellerOverviewPage() {
         <div className="space-y-8">
           <section
             aria-label="Seller summary"
-            className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
+            className="workspace-overview-metrics"
           >
             <MetricCard
               detail={`${listingRows.filter((item) => item.status === "published").length} published · ${listingRows.filter((item) => item.status === "draft").length} drafts · ${listingRows.filter((item) => item.status === "pending").length} in review`}

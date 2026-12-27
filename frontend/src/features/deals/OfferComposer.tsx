@@ -114,8 +114,8 @@ export function OfferComposer({
   return (
     <>
       <form className="space-y-4" noValidate onSubmit={submit}>
-        <div className="rounded-2xl border border-line bg-paper px-4 py-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
+        <div className="financial-summary py-4">
+          <p className="text-xs font-medium text-ink-soft">
             Current asking price
           </p>
           <p className="mt-1 text-xl font-semibold tabular-nums tracking-tight text-navy-950">
@@ -136,7 +136,7 @@ export function OfferComposer({
               }
               aria-invalid={Boolean(form.formState.errors.amount)}
               autoComplete="off"
-              className="h-12 w-full rounded-xl border border-line bg-white px-3 text-base sm:text-sm outline-none transition focus:border-emerald-600 focus:ring-4 focus:ring-emerald-500/10"
+              className="h-12 w-full rounded-xl border border-line bg-white px-3 text-base sm:text-sm outline-none transition-colors focus:border-emerald-600 focus:ring-4 focus:ring-emerald-500/10"
               id="offer-amount"
               inputMode="decimal"
               onChange={(event) =>
@@ -167,7 +167,7 @@ export function OfferComposer({
                   : "offer-currency-help"
               }
               aria-invalid={Boolean(form.formState.errors.currency)}
-              className="h-12 w-full rounded-xl border border-line bg-white px-3 text-base sm:text-sm uppercase outline-none transition focus:border-emerald-600 focus:ring-4 focus:ring-emerald-500/10"
+              className="h-12 w-full rounded-xl border border-line bg-white px-3 text-base sm:text-sm uppercase outline-none transition-colors focus:border-emerald-600 focus:ring-4 focus:ring-emerald-500/10"
               id="offer-currency"
               maxLength={3}
               onChange={(event) =>
@@ -177,11 +177,8 @@ export function OfferComposer({
               }
               value={currency}
             />
-            <p
-              className="mt-1 text-[0.65rem] text-ink-faint"
-              id="offer-currency-help"
-            >
-              ISO 4217
+            <p className="mt-1 text-xs text-ink-faint" id="offer-currency-help">
+              Three-letter currency code
             </p>
             {form.formState.errors.currency ? (
               <p
@@ -203,7 +200,7 @@ export function OfferComposer({
           </label>
           <textarea
             aria-invalid={Boolean(form.formState.errors.message)}
-            className="min-h-24 w-full resize-y rounded-lg border border-line px-3 py-2.5 text-sm leading-5 outline-none transition focus:border-emerald-600 focus:ring-4 focus:ring-emerald-500/10"
+            className="min-h-24 w-full resize-y rounded-lg border border-line px-3 py-2.5 text-sm leading-5 outline-none transition-colors focus:border-emerald-600 focus:ring-4 focus:ring-emerald-500/10"
             id="offer-message"
             maxLength={5000}
             onChange={(event) =>
@@ -214,7 +211,7 @@ export function OfferComposer({
             placeholder="Share context for this proposal."
             value={message}
           />
-          <div className="mt-1 flex justify-between text-[0.65rem] text-ink-faint">
+          <div className="mt-1 flex justify-between text-xs text-ink-faint">
             {form.formState.errors.message ? (
               <p className="text-rose-800">
                 {form.formState.errors.message.message}

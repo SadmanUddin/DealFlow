@@ -12,7 +12,11 @@ export function MarketingLayout() {
         Skip to content
       </a>
       <SiteHeader floating />
-      <main id="main-content" tabIndex={-1} className="min-w-0">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="min-h-[calc(100dvh-4rem)] min-w-0 sm:min-h-[calc(100dvh-4.5rem)]"
+      >
         <Outlet />
       </main>
       <SiteFooter />

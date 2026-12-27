@@ -1,3 +1,4 @@
+import { assertCurrentTestSchema } from './helpers/current-schema.js';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { neon } from '@neondatabase/serverless';
@@ -32,8 +33,8 @@ describe('Phase 6 Neon outbox integration', () => {
       throw new Error(
         'TEST_DATABASE_URL URL target failed the Phase 6 Neon safety guard'
       );
-    sql = neon(testUrl);
-    const [identity] = await sql`
+    const candidateSql = neon(testUrl);
+    const [identity] = await candidateSql`
       select current_database() as database_name, current_user as database_role,
              current_setting(${'neon.project_id'}, true) as project_id,
              current_setting(${'neon.endpoint_id'}, true) as endpoint_id
@@ -47,12 +48,11 @@ describe('Phase 6 Neon outbox integration', () => {
       throw new Error(
         'TEST_DATABASE_URL Neon identity failed the Phase 6 safety guard'
       );
+    await assertCurrentTestSchema(candidateSql);
+    sql = candidateSql;
     const migrations =
       await sql`select created_at::text as created_at from drizzle.__drizzle_migrations order by created_at`;
-    if (
-      migrations.length !== 9 ||
-      migrations.at(-1)?.created_at !== '1795030000000'
-    )
+    if (!migrations.some(migration => migration.created_at === '1795030000000'))
       throw new Error(
         'Phase 6 migration 0008 must be applied to the designated Neon test database before running this integration test'
       );

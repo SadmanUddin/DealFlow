@@ -183,7 +183,11 @@ export function BuyerAnalyticsPage() {
   const dealStatuses = useMemo(
     () =>
       distribution(
-        dealRows.map((deal) => deal.status),
+        dealRows.map((deal) =>
+          deal.status
+            .replaceAll("_", " ")
+            .replace(/^./, (c) => c.toUpperCase()),
+        ),
         "Status unavailable",
       ),
     [dealRows],
@@ -246,7 +250,7 @@ export function BuyerAnalyticsPage() {
                         <h3 className="text-sm font-semibold text-navy-950">
                           {group.currency}
                         </h3>
-                        <p className="mt-1 text-[0.68rem] text-ink-soft">
+                        <p className="mt-1 text-xs text-ink-soft">
                           {group.count} disclosed asking price
                           {group.count === 1 ? "" : "s"}
                         </p>

@@ -1,3 +1,6 @@
+import { findModerationTarget } from "./moderation-target";
+import { listingImageSrc } from "@/features/marketplace/listing-image-url";
+import { useSearchDraft } from "@/components/shared/useSearchDraft";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
@@ -59,15 +62,39 @@ export function AdminModerationPage() {
     ? (statusValue as (typeof statuses)[number])
     : "pending";
   const q = params.get("q") ?? "";
-  const [input, setInput] = useState(q);
+  const [input, setInput] = useSearchDraft(q);
+  const requestedId = params.get("listing");
+  const targetId =
+    requestedId &&
+    /^[1-9]\d*$/.test(requestedId) &&
+    Number.isSafeInteger(Number(requestedId))
+      ? Number(requestedId)
+      : null;
   const [reason, setReason] = useState("");
   const [selected, setSelected] = useState<ModerationAction | null>(null);
   const [historyId, setHistoryId] = useState<number | null>(null);
   const [failure, setFailure] = useState("");
   const client = useQueryClient();
   const query = useQuery({
-    queryKey: ["admin", "listings", page, 20, status, q],
-    queryFn: () => listAdminListings({ page, limit: 20, status, q }),
+    queryKey: ["admin", "listings", page, 20, status, q, targetId],
+    queryFn: async ({ signal }) => {
+      if (!targetId) return listAdminListings({ page, limit: 20, status, q });
+      const target = await findModerationTarget(
+        targetId,
+        (currentPage) =>
+          listAdminListings({ page: currentPage, limit: 100, status: "all" }),
+        signal,
+      );
+      return {
+        listings: target ? [target] : [],
+        pagination: {
+          page: 1,
+          limit: 1,
+          total: target ? 1 : 0,
+          totalPages: target ? 1 : 0,
+        },
+      };
+    },
     placeholderData: (previous) => previous,
   });
   const history = useQuery({
@@ -102,6 +129,7 @@ export function AdminModerationPage() {
     page?: number;
   }) => {
     const next = new URLSearchParams(params);
+    next.delete("listing");
     for (const [key, value] of Object.entries(values)) {
       if (!value || (key === "status" && value === "pending")) next.delete(key);
       else next.set(key, String(value));
@@ -132,6 +160,18 @@ export function AdminModerationPage() {
         eyebrow="Platform operations · Listings"
         title="Listing moderation"
       />
+      {targetId && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-l-2 border-forest bg-white p-4 text-sm">
+          <p>Reviewing reported listing #{targetId}</p>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => updateFilters({ status: "all", q: "" })}
+          >
+            View all listings
+          </Button>
+        </div>
+      )}
       <SectionCard className="mb-5">
         <form
           className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_12rem_auto]"
@@ -225,6 +265,7 @@ export function AdminModerationPage() {
                       </Link>
                     )}
                   </header>
+                  <ModerationImage listing={listing} />
                   <dl className="mt-4 grid gap-3 sm:grid-cols-2">
                     <Info
                       label="Industry"
@@ -449,9 +490,7 @@ export function AdminModerationPage() {
 function Info({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-lg bg-mist/70 px-3 py-2">
-      <dt className="text-[0.65rem] font-semibold uppercase tracking-wide text-ink-faint">
-        {label}
-      </dt>
+      <dt className="text-xs font-medium text-ink-faint">{label}</dt>
       <dd className="mt-1 break-words text-xs font-medium text-navy-950">
         {value}
       </dd>
@@ -509,7 +548,7 @@ function HistoryPanel({
               <p className="text-xs font-semibold capitalize text-navy-950">
                 {entry.action.replaceAll(".", " ")}
               </p>
-              <p className="mt-1 text-[0.68rem] text-ink-soft">
+              <p className="mt-1 text-xs text-ink-soft">
                 {new Intl.DateTimeFormat(undefined, {
                   dateStyle: "medium",
                   timeStyle: "short",
@@ -530,5 +569,53 @@ function HistoryPanel({
         </p>
       )}
     </div>
+  );
+}
+
+export function ModerationImage({ listing }: { listing: AdminListing }) {
+  const [failedUrl, setFailedUrl] = useState("");
+  if (!listing.hasImage)
+    return (
+      <p className="mt-4 text-sm text-ink-soft">No business photo attached</p>
+    );
+  if (
+    !["pending", "rejected", "suspended", "published", "sold"].includes(
+      listing.status,
+    )
+  )
+    return (
+      <p className="mt-4 rounded-lg border border-line bg-paper p-4 text-sm text-ink-soft">
+        This listing is outside the moderation queue. Its photo is restricted to
+        the listing owner.
+      </p>
+    );
+  const url = listingImageSrc(
+    `/api/admin/listings/${listing.id}/image?v=${new Date(listing.updatedAt).getTime()}`,
+  );
+  return failedUrl === url ? (
+    <div className="mt-4 text-sm text-rose-900" role="status">
+      <p>The business photo could not be loaded</p>
+      <Button
+        className="mt-2"
+        variant="outline"
+        size="sm"
+        onClick={() => setFailedUrl("")}
+      >
+        Try again
+      </Button>
+    </div>
+  ) : (
+    <figure className="mt-4">
+      <img
+        className="max-h-64 w-full rounded-lg border border-line object-contain"
+        src={url}
+        alt={`Seller-provided photo for ${listing.title}`}
+        loading="lazy"
+        onError={() => setFailedUrl(url)}
+      />
+      <figcaption className="mt-2 text-xs text-ink-soft">
+        Seller-provided business photo
+      </figcaption>
+    </figure>
   );
 }

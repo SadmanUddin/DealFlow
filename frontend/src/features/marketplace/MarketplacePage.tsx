@@ -1,3 +1,8 @@
+import {
+  financialRangeFields,
+  validateFinancialRanges,
+  type FinancialErrors,
+} from "./financial-ranges";
 import { useMemo, useState } from "react";
 import {
   ArrowLeft,
@@ -42,11 +47,6 @@ type SearchDraft = {
   minEbitda: string;
   maxEbitda: string;
 };
-
-function amountInCents(value: string) {
-  const [whole, fraction = ""] = value.split(".");
-  return BigInt(whole + fraction.padEnd(2, "0"));
-}
 
 function hasCriteria(filters: MarketplaceFilters) {
   return Boolean(
@@ -121,6 +121,7 @@ export function MarketplacePage() {
       ),
     }));
   const [filterError, setFilterError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<FinancialErrors>({});
   const [financialFiltersPreference, setFinancialFiltersPreference] =
     useState<boolean>();
   const financialFiltersOpen =
@@ -137,33 +138,16 @@ export function MarketplacePage() {
   const applySearch = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setFilterError("");
-    const amountPattern = /^\d{1,16}(\.\d{1,2})?$/;
-    const amounts = [
-      draft.minPrice,
-      draft.maxPrice,
-      draft.minRevenue,
-      draft.maxRevenue,
-      draft.minEbitda,
-      draft.maxEbitda,
-    ];
-    if (amounts.some((value) => value && !amountPattern.test(value))) {
-      setFilterError(
-        "Enter a non-negative amount with up to two decimal places.",
+    const errors = validateFinancialRanges(draft);
+    setFieldErrors(errors);
+    const firstInvalid = financialRangeFields.find((key) => errors[key]);
+    if (firstInvalid) {
+      setFilterError("Check the highlighted financial ranges.");
+      setFinancialFiltersPreference(true);
+      window.setTimeout(
+        () => document.getElementById(`filter-${firstInvalid}`)?.focus(),
+        0,
       );
-      return;
-    }
-    if (
-      (draft.minPrice &&
-        draft.maxPrice &&
-        amountInCents(draft.minPrice) > amountInCents(draft.maxPrice)) ||
-      (draft.minRevenue &&
-        draft.maxRevenue &&
-        amountInCents(draft.minRevenue) > amountInCents(draft.maxRevenue)) ||
-      (draft.minEbitda &&
-        draft.maxEbitda &&
-        amountInCents(draft.minEbitda) > amountInCents(draft.maxEbitda))
-    ) {
-      setFilterError("Each minimum must be less than or equal to its maximum.");
       return;
     }
     setSearchDraft(undefined);
@@ -199,6 +183,7 @@ export function MarketplacePage() {
 
   const clearSearch = () => {
     setFilterError("");
+    setFieldErrors({});
     setSearchDraft(undefined);
     setSearchParams(
       serializeMarketplaceFilters({
@@ -224,14 +209,14 @@ export function MarketplacePage() {
   return (
     <>
       <section className="border-b border-emerald-950/15 bg-emerald-950 text-white">
-        <div className="page-container pt-12 pb-8 sm:pt-16 sm:pb-10">
+        <div className="page-container pt-8 pb-6 sm:pt-10 sm:pb-8">
           <div className="grid gap-5 lg:grid-cols-[1fr_20rem] lg:items-end">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-emerald-200">
+              <p className="text-xs font-semibold tracking-normal text-emerald-200">
                 Marketplace
               </p>
-              <h1 className="mt-4 max-w-4xl text-balance font-display text-5xl leading-[0.98] tracking-[-0.035em] sm:text-6xl lg:text-7xl">
-                Businesses for sale.
+              <h1 className="mt-4 max-w-4xl text-balance font-display text-4xl leading-[1.08] tracking-[-0.025em] sm:text-5xl lg:text-5xl">
+                Businesses for sale
               </h1>
             </div>
             <p className="max-w-sm text-base leading-7 text-emerald-50/85">
@@ -241,7 +226,7 @@ export function MarketplacePage() {
           </div>
           <form
             aria-label="Search marketplace"
-            className="mt-8 rounded-2xl border border-white/20 bg-white p-3 text-ink shadow-card sm:p-4"
+            className="mt-6 rounded-xl border border-line bg-white p-3 text-ink sm:p-4"
             onSubmit={applySearch}
           >
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
@@ -380,21 +365,41 @@ export function MarketplacePage() {
                             ["Maximum", maxKey],
                           ] as const
                         ).map(([bound, key]) => (
-                          <input
+                          <label
                             key={key}
-                            aria-label={`${bound} ${label}`}
-                            inputMode="decimal"
-                            maxLength={19}
-                            placeholder={bound}
-                            value={draft[key]}
-                            onChange={(event) =>
-                              setDraft((current) => ({
-                                ...current,
-                                [key]: event.target.value,
-                              }))
-                            }
-                            className="h-11 min-w-0 rounded-lg border border-line bg-white px-2.5 text-sm tabular-nums focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/15"
-                          />
+                            className="min-w-0 text-xs text-ink-soft"
+                          >
+                            <span className="mb-1 block">{bound}</span>
+                            <input
+                              id={`filter-${key}`}
+                              aria-label={`${bound} ${label}`}
+                              aria-invalid={Boolean(fieldErrors[key])}
+                              aria-describedby={
+                                fieldErrors[key]
+                                  ? `filter-${key}-error`
+                                  : undefined
+                              }
+                              inputMode="decimal"
+                              maxLength={19}
+                              placeholder={bound}
+                              value={draft[key]}
+                              onChange={(event) =>
+                                setDraft((current) => ({
+                                  ...current,
+                                  [key]: event.target.value,
+                                }))
+                              }
+                              className="h-11 w-full min-w-0 rounded-lg border border-line bg-white px-2.5 text-sm tabular-nums focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/15"
+                            />
+                            {fieldErrors[key] && (
+                              <span
+                                className="mt-1 block text-xs text-rose-800"
+                                id={`filter-${key}-error`}
+                              >
+                                {fieldErrors[key]}
+                              </span>
+                            )}
+                          </label>
                         ))}
                       </div>
                     </div>
@@ -414,10 +419,11 @@ export function MarketplacePage() {
         </div>
       </section>
 
-      <section className="page-container py-8 sm:py-12">
+      <section className="page-container py-6 sm:py-8">
         <div
           className="mb-6 flex flex-wrap items-center gap-2 border-b border-line pb-5"
           aria-label="Browse by industry"
+          role="group"
         >
           <span className="mr-2 text-sm font-semibold text-ink">
             Browse by industry
@@ -443,7 +449,7 @@ export function MarketplacePage() {
         </div>
         <div className="flex flex-col justify-between gap-5 border-b border-line pb-6 sm:flex-row sm:items-end">
           <div>
-            <h2 className="font-display text-4xl leading-[1.08] tracking-[-0.025em] text-navy-950 sm:text-5xl">
+            <h2 className="font-display text-3xl leading-[1.08] tracking-[-0.025em] text-navy-950 sm:text-4xl">
               {filters.q
                 ? `Results for “${filters.q}”`
                 : filters.availability === "sold"
@@ -507,7 +513,7 @@ export function MarketplacePage() {
               Sort
               <span className="relative">
                 <select
-                  className="h-11 appearance-none rounded-lg border border-line bg-white py-2 pl-3.5 pr-9 text-sm font-semibold text-navy-950 outline-none transition hover:border-emerald-300 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-500/10"
+                  className="h-11 appearance-none rounded-lg border border-line bg-white py-2 pl-3.5 pr-9 text-sm font-semibold text-navy-950 outline-none transition-colors hover:border-emerald-300 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-500/10"
                   id="sort-listings"
                   onChange={(event) =>
                     updateFilters({

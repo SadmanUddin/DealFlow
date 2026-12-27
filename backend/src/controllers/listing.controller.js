@@ -14,6 +14,7 @@ import { AppError } from '#utils/app-error.js';
 import { streamResponse } from '#utils/stream-response.js';
 import {
   getListingImage,
+  getModerationListingImage,
   removeListingImage,
   uploadListingImage,
 } from '#services/listing-image.service.js';
@@ -39,10 +40,27 @@ export const removeListingImageController = async (req, res) => {
 };
 
 export const getListingImageController = async (req, res) => {
-  const { loadStream, mimeType, isPublic, etag } = await getListingImage(
-    listingId(req),
-    req.user?.id
+  return streamListingImage(
+    req,
+    res,
+    await getListingImage(listingId(req), req.user?.id)
   );
+};
+
+export const getModerationListingImageController = async (req, res) => {
+  res.vary('Cookie');
+  return streamListingImage(
+    req,
+    res,
+    await getModerationListingImage(listingId(req), req.user)
+  );
+};
+
+const streamListingImage = async (
+  req,
+  res,
+  { loadStream, mimeType, isPublic, etag }
+) => {
   const headers = {
     'Content-Type': mimeType,
     'Cache-Control': isPublic ? 'public, no-cache' : 'private, no-store',

@@ -5,7 +5,7 @@ export function NotFoundPage() {
   return (
     <section className="page-container grid min-h-[65vh] place-items-center py-16">
       <div className="max-w-md text-center">
-        <p className="font-mono text-sm font-semibold tracking-[0.2em] text-emerald-800">
+        <p className="font-mono text-sm font-semibold tracking-normal text-emerald-800">
           404
         </p>
         <h1 className="mt-3 editorial-title text-5xl text-navy-950">

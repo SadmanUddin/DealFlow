@@ -38,13 +38,15 @@ export function ErrorState({
     apiError?.status === 429
       ? apiError.message
       : error
-        ? apiError?.message
+        ? apiError?.status === undefined
+          ? "Check your connection and try again. Your information has not been changed."
+          : apiError?.message
         : description;
 
   return (
     <section
       aria-live="polite"
-      className="rounded-2xl border border-rose-200 bg-rose-50/70 p-6"
+      className="rounded-lg border border-rose-200 bg-rose-50/50 p-5"
       role="alert"
     >
       <AlertCircle aria-hidden="true" className="text-rose-700" size={20} />

@@ -143,6 +143,29 @@ beforeEach(() => {
 });
 
 describe("public marketplace", () => {
+  it("labels and focuses invalid financial bounds without applying the search", async () => {
+    const user = userEvent.setup();
+    renderMarketplace();
+    await screen.findByRole("heading", { name: "Explore businesses" });
+    await user.click(
+      screen.getByRole("button", { name: /financial filters/i }),
+    );
+    await user.type(screen.getByLabelText("Minimum Asking price"), "200.01");
+    await user.type(screen.getByLabelText("Maximum Asking price"), "200");
+    const calls = apiMocks.getPublicListings.mock.calls.length;
+    await user.click(
+      within(
+        screen.getByRole("form", { name: "Search marketplace" }),
+      ).getByRole("button", { name: "Search" }),
+    );
+    const minimum = screen.getByLabelText("Minimum Asking price");
+    expect(minimum).toHaveAttribute("aria-invalid", "true");
+    expect(minimum).toHaveAccessibleDescription(
+      "Minimum must be less than or equal to maximum.",
+    );
+    await waitFor(() => expect(minimum).toHaveFocus());
+    expect(apiMocks.getPublicListings).toHaveBeenCalledTimes(calls);
+  });
   it("cancels the previous listing request when the search changes", async () => {
     apiMocks.getPublicListings.mockImplementationOnce(
       () => new Promise(() => {}),
@@ -660,8 +683,8 @@ describe("sold businesses", () => {
     const availability = screen.getByLabelText("Availability");
     expect(availability).toHaveValue("available");
     await user.selectOptions(availability, "sold");
-    expect(await screen.findByText("Sold — Price Undisclosed")).toBeVisible();
-    expect(screen.getByText("SOLD")).toBeVisible();
+    expect(await screen.findByText("Sold — price undisclosed")).toBeVisible();
+    expect(screen.getByText("Sold")).toBeVisible();
     expect(screen.queryByText("Business opportunity")).not.toBeInTheDocument();
     expect(apiMocks.getPublicListings).toHaveBeenLastCalledWith(
       expect.objectContaining({ availability: "sold", page: 1 }),
@@ -680,13 +703,13 @@ describe("sold businesses", () => {
     });
     renderMarketplace("/listings/8", signedInAuth);
     expect(
-      await screen.findByText("This Business Has Been Sold"),
+      await screen.findByText("This business has been sold"),
     ).toBeVisible();
     expect(screen.getByText("Final sale price")).toBeVisible();
     expect(screen.getByText(/450,000\.25/)).toBeVisible();
     expect(screen.getByText(/original asking price/i)).toBeVisible();
     expect(
-      screen.getByRole("link", { name: "Explore Available Businesses" }),
+      screen.getByRole("link", { name: "Explore available businesses" }),
     ).toHaveAttribute("href", "/marketplace");
     expect(
       screen.queryByRole("button", { name: /inquiry|offer/i }),
