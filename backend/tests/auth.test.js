@@ -506,6 +506,7 @@ describe('password recovery', () => {
     vi.stubEnv('FRONTEND_URL', 'https://dealflow.example.test');
     vi.stubEnv('DATABASE_URL', 'postgresql://test:test@127.0.0.1:1/test');
     vi.stubEnv('DOCUMENT_STORAGE_DRIVER', 'r2');
+    vi.stubEnv('R2_ENDPOINT', 'https://storage.example.test');
     for (const key of [
       'R2_ACCOUNT_ID',
       'R2_ACCESS_KEY_ID',
